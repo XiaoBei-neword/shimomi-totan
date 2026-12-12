@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>霜见刀谭 · 横版像素武士动作 RPG</title>
+</head>
+<body>
+  <div id="game-root">
+    <!-- PixiJS WebGL 全屏 100vw × 100vh 渲染画布挂载点 -->
+    <div id="pixi-mount"></div>
+
+    <!-- 原生高 DPI 世界坐标文字层（NPC 名 / [E] 交互签 / 预警 / 伤害 / 书法字印） -->
+    <div id="world-labels-layer"></div>
+
+    <!-- 标题主视觉画面 -->
+    <div id="ui-title" class="ui-layer active">
+      <div class="title-head">
+        <span class="seal" style="font-size: 28px; padding: 8px 11px;">蝕</span>
+        <div>
+          <div class="title-main">霜见刀谭</div>
+          <div class="title-sub">横版卷轴版 · 第一章《灰烬与雨》</div>
+          <div class="title-tagline">
+            蚀月之下，末代刀守“朔”带着一柄拒绝出鞘的刀，追索十道失落刀铭。收刀积势，拔刀决死。
+          </div>
+        </div>
+      </div>
+
+      <div class="title-menu">
+        <button id="btn-title-start" class="jp-btn">拔刀入世</button>
+        <button id="btn-title-mv" class="jp-btn dark">赏析开篇 MV</button>
+        <button id="btn-title-controls" class="jp-btn dark">操作指南</button>
+        <button id="btn-title-fullscreen" class="jp-btn dark">全屏切换 (F11)</button>
+        <button id="btn-title-mute" class="jp-btn dark">音效：开 (N)</button>
+      </div>
+
+      <div class="title-foot">
+        A/D 疾跑急刹 · W/空格 跳跃 · W+J 上斩(伪二段跳) · J 四段连斩/拔刀斩 · U 收刀/攒墨 · M 霜见舆图与十二刀谱 · N 静音
+      </div>
+
+      <div id="title-controls-modal" class="washi-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #0d0d12;padding-bottom:8px;">
+          <b style="font-size:18px;letter-spacing:0.14em;">横版操作与刀理</b>
+          <span class="seal">诀</span>
+        </div>
+        <div class="ctrl-grid">
+          <span class="ctrl-key">A / D</span><span>疾跑与反向急刹（按住 <b>Shift</b> 慢行；收刀移速 +10%）</span>
+          <span class="ctrl-key">W / 空格</span><span>可变跳高跳跃；<b>S + 空格</b> 下穿木台</span>
+          <span class="ctrl-key">W + J</span><span><b>上斩突进（伪二段跳）</b>：地面或空中向上突进斩击并挑空轻敌</span>
+          <span class="ctrl-key">U</span><span>收刀 / 拔刀切换（积蓄锋意 / 墨水 / 樱魄，受击伤害 +25%）</span>
+          <span class="ctrl-key">J</span><span>拔刀 <b>4 段 18 帧连斩</b> / <b>收刀拔刀斩</b>（满 3 层触发居合）</span>
+          <span class="ctrl-key">K</span><span>重斩（0.5s 前摇，24 伤，正面击碎铁伞僧盾牌）</span>
+          <span class="ctrl-key">L</span><span>翻滚闪避（受击前 0.18s 触发“刹那”子弹时间并刷新上斩）</span>
+          <span class="ctrl-key">I</span><span>释放当前佩刀专属刀技</span>
+          <span class="ctrl-key">1 – 5</span><span>切换已解锁佩刀（藏锋 / 断水 / 夜刃 / 墨染 / 樱花斩）</span>
+          <span class="ctrl-key">M</span><span><b>霜见国全境舆图 & 十二名刀录</b>（查看未解锁区域与全部 12 把名刀）</span>
+          <span class="ctrl-key">E / R</span><span>E 交互对话/神社/拾取 · R 喝金疮药（+40 HP）</span>
+          <span class="ctrl-key">Esc / N</span><span>暂停与画面设置 · N 静音 · F11 全屏</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 开篇视听 MV 影院层（6 幕 · 阐述世界观与三章剧情走向） -->
+    <div id="ui-mv" class="ui-layer">
+      <div class="mv-bar top">
+        <div class="mv-music-badge">
+          <span class="seal" style="padding:3px 6px;font-size:13px;">乐</span>
+          <span id="mv-act-tag">壹 · 世界观 · 蚀月降临</span>
+        </div>
+        <div class="mv-top-actions">
+          <span class="mv-bgm-name">♪ 原创和风配乐《蚀月序曲》</span>
+          <button id="btn-mv-skip" class="jp-btn dark" style="padding:6px 14px;font-size:14px;">跳过序幕 MV (Esc / 空格)</button>
+        </div>
+      </div>
+
+      <div id="mv-center-stage" class="mv-center-stage">
+        <div id="mv-title-card" class="mv-title-card">
+          <div class="mv-tc-seal">蝕</div>
+          <div class="mv-tc-main">霜 见 刀 谭</div>
+          <div class="mv-tc-sub">第一章 · 灰烬与雨</div>
+          <div class="mv-tc-foot">收刀积势 · 拔刀决死</div>
+        </div>
+      </div>
+
+      <div class="mv-bar bottom">
+        <div id="mv-caption-box" class="mv-caption-box">
+          <div id="mv-headline" class="mv-headline"></div>
+          <div id="mv-subtitle" class="mv-subtitle"></div>
+        </div>
+        <div class="mv-progress-track">
+          <div id="mv-progress-fill" class="mv-progress-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 局内全屏 HUD -->
+    <div id="ui-hud" class="ui-layer">
+      <div class="hud-top">
+        <div class="hud-status">
+          <div class="hud-bar-row">
+            <span class="hud-label">命</span>
+            <div class="hud-track"><div id="hud-hp-fill" class="hud-fill hp"></div></div>
+            <span id="hud-hp-num" class="hud-num">100/100</span>
+          </div>
+          <div class="hud-bar-row">
+            <span class="hud-label">气</span>
+            <div class="hud-track"><div id="hud-ki-fill" class="hud-fill ki"></div></div>
+            <span id="hud-ki-num" class="hud-num">100/100</span>
+          </div>
+          <div class="hud-fengyi-row">
+            <div class="fengyi-pips">
+              <span id="hud-fengyi-label">锋意</span>
+              <div id="pip-0" class="fengyi-pip"><div class="pip-prog"></div></div>
+              <div id="pip-1" class="fengyi-pip"><div class="pip-prog"></div></div>
+              <div id="pip-2" class="fengyi-pip"><div class="pip-prog"></div></div>
+            </div>
+            <span id="hud-stance" class="stance-tag">拔刀</span>
+          </div>
+          <div class="hud-blade-row">
+            <div class="blade-slots">
+              <span id="slot-cangfeng" class="blade-chip owned active cangfeng">1 藏锋</span>
+              <span id="slot-dansui" class="blade-chip">2 断水</span>
+              <span id="slot-yoruha" class="blade-chip">3 夜刃</span>
+              <span id="slot-moran" class="blade-chip moran extra-slot" style="display:none;">4 墨染</span>
+              <span id="slot-sakura" class="blade-chip sakura extra-slot" style="display:none;">5 樱花斩</span>
+            </div>
+            <span id="hud-med" class="hud-med">药[R] 2/3</span>
+          </div>
+          <div class="hud-art-cd">
+            <span id="hud-art-name">刀技[I] 燕返 · 就绪</span>
+            <span id="hud-blade-lv">Lv1</span>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div class="hud-wallet">
+            <span>铜钱<b id="hud-copper">30</b></span>
+            <span>刀魄<b id="hud-soul">0</b></span>
+            <span>名望<b id="hud-fame">0</b></span>
+            <button id="btn-hud-map" class="hud-map-btn" title="按 M 开启霜见国全境舆图与十二刀谱">舆图[M] · 刀谱<b id="hud-blade-count">1/12</b></button>
+          </div>
+          <div class="hud-zone">
+            <div id="hud-zone-name" class="hud-zone-name">柊町 · 焦土长街</div>
+            <div id="hud-objective" class="hud-objective">向右与刀匠千代交谈</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-bottom-stack">
+        <div id="hud-toast"></div>
+        <div id="hud-keystrip" class="hud-keystrip">
+          [A/D] 疾跑急刹 · [W/空格] 跳跃 · [W+J] 上斩(伪二段跳) · [J] 四段连斩/拔刀斩 · [U] 收刀/攒墨 · [K] 重斩 · [L] 刹那 · [I] 刀技 · [M] 舆图/十二刀谱
+        </div>
+      </div>
+    </div>
+
+    <!-- Boss 血条 -->
+    <div id="ui-boss-bar">
+      <div class="boss-bar-head">
+        <span style="display:flex;align-items:center;gap:10px;">
+          <span id="boss-phase-seal" class="seal">壹</span>
+          <b>灰烬奉行 · 十文字</b>
+        </span>
+        <span id="boss-hp-text" style="font-family:Consolas,monospace;color:var(--washi-bone);">300 / 300</span>
+      </div>
+      <div class="boss-bar-track"><div id="boss-bar-fill" class="boss-bar-fill"></div></div>
+    </div>
+
+    <!-- 刀语浮条 -->
+    <div id="blade-voice-toast">
+      <div id="bv-speaker" class="bv-speaker"></div>
+      <div id="bv-line" class="bv-line"></div>
+    </div>
+
+    <!-- 对话界面（带角色像素立绘） -->
+    <div id="ui-dialogue" class="ui-layer">
+      <div class="dialogue-box washi-box">
+        <div id="dlg-portrait-wrap" class="dlg-portrait-wrap">
+          <img id="dlg-portrait-img" src="" alt="角色立绘" />
+        </div>
+        <div class="dlg-main">
+          <div class="dialogue-header">
+            <span id="dlg-seal" class="seal">锻</span>
+            <span id="dlg-speaker" class="dialogue-speaker">千代</span>
+            <span id="dlg-role" class="dialogue-role">火取一门刀匠</span>
+          </div>
+          <div id="dlg-text" class="dialogue-text"></div>
+          <div id="dlg-choices" class="dialogue-choices"></div>
+          <div class="dialogue-foot">
+            <span id="dlg-tip">[E / 空格 / 点击] 快进或继续</span>
+            <span>按数字键 1 / 2 / 3 或鼠标点击抉择</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 千代火取铁铺 -->
+    <div id="ui-shop" class="ui-layer">
+      <div class="shop-panel washi-box">
+        <div class="shop-head">
+          <div class="shop-title">
+            <span class="seal">锻</span>
+            <span>火取铁铺 · 千代</span>
+          </div>
+          <div class="shop-wallet">
+            <span>铜钱 <b id="shop-copper">0</b></span>
+            <span>刀魄 <b id="shop-soul">0</b></span>
+            <span>名望 <b id="shop-fame">0</b></span>
+          </div>
+        </div>
+        <div id="shop-discount-banner" class="shop-discount" style="display:none;">名望已达 20：全铺九折优待</div>
+        <div id="shop-content"></div>
+        <div class="shop-foot">
+          <div id="shop-msg" class="shop-msg"></div>
+          <button id="btn-shop-close" class="jp-btn dark">离铺 (Esc)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 霜见国全境舆图 & 十二名刀录（按 M 开启） -->
+    <div id="ui-map" class="ui-layer">
+      <div class="map-panel washi-box">
+        <div class="map-header">
+          <div class="map-title-group">
+            <span class="seal">舆</span>
+            <div>
+              <div class="map-title">霜见国 · 全境舆图</div>
+              <div class="map-subtitle">含第一章已开放区域与第二、三章未解锁迷雾地域</div>
+            </div>
+          </div>
+          <div class="map-tabs">
+            <button id="btn-map-tab-world" class="map-tab-btn active">全境舆图</button>
+            <button id="btn-map-tab-codex" class="map-tab-btn">十二刀谱 <span id="map-codex-count">(1/12)</span></button>
+          </div>
+          <button id="btn-map-close" class="jp-btn dark" style="padding:7px 14px;font-size:14px;">收起舆图 (M / Esc)</button>
+        </div>
+
+        <!-- 视图 1：霜见全境古地图 -->
+        <div id="map-world-view" class="map-body active">
+          <div class="map-canvas-col">
+            <div id="map-svg-wrap" class="map-svg-wrap"></div>
+            <div class="map-legend">
+              <span><i class="leg-dot current"></i>当前所在</span>
+              <span><i class="leg-dot visited"></i>已探索</span>
+              <span><i class="leg-dot available"></i>本章未踏足</span>
+              <span><i class="leg-dot locked"></i>未解锁区域（迷雾封印）</span>
+            </div>
+          </div>
+          <div id="map-detail-panel" class="map-detail-col"></div>
+        </div>
+
+        <!-- 视图 2：十二名刀总谱（全部 12 把，含未解锁规划与墨染/樱花斩试刃入口） -->
+        <div id="map-codex-view" class="map-codex-body"></div>
+      </div>
+    </div>
+
+    <!-- 暂停菜单 -->
+    <div id="ui-pause" class="ui-layer">
+      <div class="pause-panel washi-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #0d0d12;padding-bottom:10px;">
+          <span style="font-size:24px;font-weight:900;letter-spacing:0.18em;">暂歇 · 收心</span>
+          <span class="seal">静</span>
+        </div>
+        <div class="pause-cols">
+          <div class="pause-btns">
+            <button id="btn-pause-resume" class="jp-btn">继续旅途 (Esc)</button>
+            <button id="btn-pause-fullscreen" class="jp-btn dark">全屏切换 (F11)</button>
+            <button id="btn-pause-shake" class="jp-btn dark">屏幕震动：开</button>
+            <button id="btn-pause-flash" class="jp-btn dark">命中闪白：开</button>
+            <button id="btn-pause-mute" class="jp-btn dark">音效静音：关 (N)</button>
+            <button id="btn-pause-restart" class="jp-btn dark">重开第一章</button>
+          </div>
+          <div class="pause-help">
+            <b style="font-size:17px;">完整横版键位</b><br/>
+            A / D：疾跑与急刹（Shift 慢行 / 收刀 +10%）<br/>
+            W / 空格：跳跃 · S+空格：下穿木台<br/>
+            W + J：上斩突进（伪二段跳 / 挑空轻敌）<br/>
+            U：收刀 / 攒锋意（墨染攒墨水）<br/>
+            J：4 段 18 帧连斩 / 收刀拔刀斩<br/>
+            K：重斩（破铁伞僧正面盾）<br/>
+            L：翻滚闪避 / 完美闪避“刹那”<br/>
+            I：当前佩刀专属刀技<br/>
+            1 – 5：藏锋 / 断水 / 夜刃 / 墨染 / 樱花斩<br/>
+            M：开启霜见全境舆图 &amp; 十二刀谱<br/>
+            E：交互 · R：喝伤药 (+40 HP)<br/>
+            N：静音 · Esc：暂停 · F11：全屏
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 死亡画面 -->
+    <div id="ui-death" class="ui-layer">
+      <div class="death-kanji">死</div>
+      <div id="death-quote" class="death-quote">“……你握刀的手，还是松了。”</div>
+      <div class="death-note">保留全部佩刀、货币与抉择标记，于最近神社重整。</div>
+      <button id="btn-death-retry" class="jp-btn">重整再战 (E / 空格)</button>
+    </div>
+
+    <!-- 第一章终局统计 -->
+    <div id="ui-ending" class="ui-layer">
+      <div class="ending-panel ink-box">
+        <div class="ending-head">
+          <span id="ending-seal" class="seal" style="font-size:34px;padding:10px 14px;">藏</span>
+          <div>
+            <div class="ending-title">第一章 · 完</div>
+            <div id="ending-sub" class="ending-sub"></div>
+          </div>
+        </div>
+        <div id="ending-body" class="ending-body"></div>
+        <div id="ending-stats" class="ending-stats"></div>
+        <div id="ending-flags" class="ending-flags"></div>
+        <div style="text-align:right;">
+          <button id="btn-ending-restart" class="jp-btn">再入霜见（重新开始）</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
