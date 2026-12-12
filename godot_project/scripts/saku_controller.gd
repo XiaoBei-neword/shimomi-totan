@@ -64,14 +64,14 @@ var ink_cuts: Array[Dictionary] = []
 
 func _ready() -> void:
 	sprite = Sprite2D.new()
-	sprite.texture = load("res://assets/sprites/saku_sheet.png")
+	sprite.texture = BladeData.load_tex("res://assets/sprites/saku_sheet.png")
 	sprite.hframes = 11
 	sprite.vframes = 22
 	sprite.position = Vector2(0, -26)
 	add_child(sprite)
 
 	glint_sprite = Sprite2D.new()
-	glint_sprite.texture = load("res://assets/vfx/vfx_sheathe_glint.png")
+	glint_sprite.texture = BladeData.load_tex("res://assets/vfx/vfx_sheathe_glint.png")
 	glint_sprite.visible = false
 	add_child(glint_sprite)
 
@@ -309,7 +309,7 @@ func _spawn_pixel_vfx(tex_path: String, pos: Vector2, dur: float, sc: float = 1.
 	if not fx_layer:
 		return
 	var sp := Sprite2D.new()
-	sp.texture = load(tex_path)
+	sp.texture = BladeData.load_tex(tex_path)
 	sp.global_position = pos
 	sp.scale = Vector2(facing * sc, sc)
 	fx_layer.add_child(sp)

@@ -13,7 +13,7 @@ var map_open := false
 func _ready() -> void:
 	# 1. 远景像素浮世绘背景
 	var bg := Sprite2D.new()
-	bg.texture = load("res://assets/backgrounds/bg_town.jpg")
+	bg.texture = BladeData.load_tex("res://assets/backgrounds/bg_town.jpg")
 	bg.centered = false
 	bg.scale = Vector2(0.55, 0.55)
 	add_child(bg)
@@ -64,7 +64,7 @@ func _ready() -> void:
 
 func _spawn_npc(tex_path: String, pos: Vector2) -> void:
 	var sp := Sprite2D.new()
-	sp.texture = load(tex_path)
+	sp.texture = BladeData.load_tex(tex_path)
 	sp.hframes = 6
 	sp.position = pos
 	add_child(sp)

@@ -1,6 +1,24 @@
 extends Node
 ## 《霜见刀谭》Godot 4 十二名刀数据与霜见国全境舆图配置（Autoload: BladeData）
 
+var _tex_cache := {}
+
+func load_tex(res_path: String) -> Texture2D:
+	if _tex_cache.has(res_path):
+		return _tex_cache[res_path]
+	if ResourceLoader.exists(res_path):
+		var r := load(res_path)
+		if r is Texture2D:
+			_tex_cache[res_path] = r
+			return r
+	var abs_path := ProjectSettings.globalize_path(res_path)
+	var img := Image.new()
+	if img.load(abs_path) == OK:
+		var tex := ImageTexture.create_from_image(img)
+		_tex_cache[res_path] = tex
+		return tex
+	return null
+
 const BLADES := {
 	"cangfeng": {
 		"num": 1, "name": "藏锋", "seal": "藏", "role": "均衡 / 居合", "resource": "锋意",
