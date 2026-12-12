@@ -717,13 +717,13 @@ html, body {
   width: 100%;
 }
 
-/* 刀语浮条（置顶于夜空区域，绝不遮挡地面角色与战斗视野） */
+/* 刀语浮条（置于中上夜空留白处：既不遮挡顶部 HUD 面板，也绝不遮挡地面角色与战斗视野） */
 #blade-voice-toast {
   position: absolute;
-  top: 18px;
+  top: 124px;
   left: 50%;
   transform: translateX(-50%);
-  max-width: min(460px, 44vw);
+  max-width: min(460px, 52vw);
   padding: 8px 18px;
   display: none;
   pointer-events: none;
@@ -732,7 +732,7 @@ html, body {
   transition: top 0.18s ease;
 }
 #blade-voice-toast.under-boss {
-  top: 86px;
+  top: 148px;
 }
 #blade-voice-toast.active {
   display: block;
