@@ -32,6 +32,12 @@ export class InputManager {
       Digit3: 'blade3',
       Digit4: 'blade4',
       Digit5: 'blade5',
+      Digit6: 'blade6',
+      Digit7: 'blade7',
+      Digit8: 'blade8',
+      Digit9: 'blade9',
+      Digit0: 'blade10',
+      KeyQ: 'cycleBlade',
       KeyM: 'map',
       Escape: 'pause',
       KeyN: 'mute'

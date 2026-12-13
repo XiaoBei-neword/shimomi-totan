@@ -11,6 +11,11 @@ import {
   drawInkCircleEmblem,
   drawSakuraMoon,
   drawSakuraVortexProjectile,
+  drawLavaPillarProjectile,
+  drawFireRingProjectile,
+  drawFrostFeatherProjectile,
+  drawFrostMirrorProjectile,
+  drawSonicPulseProjectile,
   drawFlowingScarf,
   drawPuddleRipples,
   drawAdvancedParticle
@@ -56,6 +61,7 @@ export class SceneRenderer {
     this.afterimageSprites = [];
     this.vfxBackSprites = [];
     this.vfxFrontSprites = [];
+    this.playerSmearSprite = null;
     this.sheatheGlintSprite = null;
     this.currentStageId = null;
 
@@ -112,10 +118,12 @@ export class SceneRenderer {
     this.vfxBackLayer = new PIXI.Container();
     this.fxGfx = new PIXI.Graphics();
     this.vfxFrontLayer = new PIXI.Container();
+    this.playerSmearSprite = new PIXI.Sprite();
+    this.playerSmearSprite.visible = false;
     this.sheatheGlintSprite = new PIXI.Sprite();
     this.sheatheGlintSprite.anchor.set(0.5);
     this.sheatheGlintSprite.visible = false;
-    this.vfxFrontLayer.addChild(this.sheatheGlintSprite);
+    this.vfxFrontLayer.addChild(this.playerSmearSprite, this.sheatheGlintSprite);
     this.fxContainer.addChild(this.vfxBackLayer, this.fxGfx, this.vfxFrontLayer);
 
     this.weatherGfx = new PIXI.Graphics();
@@ -226,7 +234,12 @@ export class SceneRenderer {
       let baseAlpha = 0.42;
       if (pr.type === 'house') { ly = pr.y - 24; tint = 0xe05b38; size = 166; baseAlpha = 0.46; }
       else if (pr.type === 'bladeRack') { ly = pr.y - 16; tint = 0x9b5bc2; size = 104; baseAlpha = 0.44; }
-      else if (pr.type === 'altar') { ly = pr.y - 24; tint = stage.id === 'waterfall_cave' ? 0x9b5bc2 : 0x69b0c9; size = 124; baseAlpha = 0.45; }
+      else if (pr.type === 'altar') {
+        ly = pr.y - 24;
+        tint = pr.glowTint ?? (stage.id === 'waterfall_cave' ? 0x9b5bc2 : (stage.id === 'akaro_forge_city' ? 0xf28238 : (stage.id === 'shirasagi_ferry' ? 0xc2ecff : 0x69b0c9)));
+        size = 124;
+        baseAlpha = 0.45;
+      }
       lsp.x = pr.x;
       lsp.y = ly;
       lsp.width = size;
@@ -252,6 +265,9 @@ export class SceneRenderer {
     if (stage.groundStyle === 'ridge') { topCol = 0x364a38; bodyCol = 0x1a1715; }
     else if (stage.groundStyle === 'cave') { topCol = 0x2d243b; bodyCol = 0x100d18; }
     else if (stage.groundStyle === 'temple') { topCol = 0x453e42; bodyCol = 0x191518; }
+    else if (stage.groundStyle === 'hermitage') { topCol = 0x2d333c; bodyCol = 0x101318; }
+    else if (stage.groundStyle === 'forge') { topCol = 0x5c362a; bodyCol = 0x1c1210; }
+    else if (stage.groundStyle === 'ice') { topCol = 0x739cb5; bodyCol = 0x152436; }
 
     g.rect(0, gy, w, h).fill({ color: bodyCol });
     g.rect(0, gy, w, 6).fill({ color: topCol });
@@ -546,7 +562,7 @@ export class SceneRenderer {
       }
     }
 
-    // Boss 战后跪地待决的十文字（独立 Boss 模型的跪姿帧）
+    // Boss 战后跪地待决的十文字 / 第二章战后炎镜
     if (stage.id === 'rust_bell_hall' && game.flags.bossDefeated) {
       const bTex = this.assets.getSheetFrame('boss_tenmonji', 'death', 4);
       if (bTex) {
@@ -558,8 +574,19 @@ export class SceneRenderer {
         sp.scale.set(-CHAR_SCALE, CHAR_SCALE);
       }
     }
+    if (stage.id === 'shirasagi_ferry' && game.flags.bossEnkyoDefeated) {
+      const bTex = this.assets.getSheetFrame('boss_enkyo', 'death', 4);
+      if (bTex) {
+        const ay = this.assets.getSheetAnchorY('boss_enkyo');
+        const sp = this._getPooledSprite(this.entitySprites, this.entityLayer, eIdx++, bTex);
+        sp.anchor.set(0.5, ay);
+        sp.x = 2780;
+        sp.y = CONFIG.GROUND_Y;
+        sp.scale.set(-CHAR_SCALE, CHAR_SCALE);
+      }
+    }
 
-    // 敌人（三套紧凑模型：普通敌人共用 enemy_grunt / 铁伞重甲 enemy_monk / Boss 专属 boss_tenmonji）
+    // 敌人（四套紧凑模型：普通杂兵 enemy_grunt / 铁伞重甲&炉守重甲 enemy_monk / 第一章十文字 / 第二章炎镜）
     for (const en of game.enemies) {
       if (en.dead) continue;
       let tex = null;
@@ -569,7 +596,9 @@ export class SceneRenderer {
         tex = this.assets.sprites.props.dummy;
         ay = 1.0;
       } else {
-        const sheetKey = en.isBoss ? 'boss_tenmonji' : (en.type === 'monk' ? 'enemy_monk' : 'enemy_grunt');
+        const sheetKey = en.type === 'bossEnkyo'
+          ? 'boss_enkyo'
+          : (en.isBoss ? 'boss_tenmonji' : ((en.type === 'monk' || en.type === 'furnaceWarden') ? 'enemy_monk' : 'enemy_grunt'));
         ay = this.assets.getSheetAnchorY(sheetKey);
 
         if (en.dying) {
@@ -609,12 +638,15 @@ export class SceneRenderer {
       const dScale = en.type === 'dummy' ? 0.72 : CHAR_SCALE;
       sp.scale.set(eFace * dScale, dScale);
 
-      if (en.type === 'archer') sp.tint = 0xc5d8c2; // 共用杂兵模型 + 苔绿轻色调区分
+      if (en.type === 'archer') sp.tint = 0xc5d8c2;
+      else if (en.type === 'furnaceWarden') sp.tint = 0xffb896; // 赤炭炉守重甲暖橙色调区分
       if (en.type === 'clone') { sp.alpha = 0.56; sp.tint = 0x8e96a8; }
+      if (en.frozenTimer > 0) sp.tint = 0x9be2ff; // 白鹭冰冻冰蓝着色
+      else if (en.scorchTimer > 0) sp.tint = 0xff9e66; // 烛龙灼烧炽橙着色
       if (en.dying) {
         sp.alpha = Math.min(1, en.dyingTimer * 2.4);
       }
-      if (en.flashTimer > 0 && game.settings.flash) sp.tint = 0xffc8c0;
+      if (en.flashTimer > 0 && game.settings.flash) sp.tint = 0xffffff;
 
       if (!en.dying && Math.abs(en.y - CONFIG.GROUND_Y) < 6 && this._isOverPuddle(stage, en.x)) {
         const rsp = this._getPooledSprite(this.reflectionSprites, this.reflectionLayer, rIdx++, tex);
@@ -627,71 +659,90 @@ export class SceneRenderer {
       }
     }
 
-    // 玩家“朔”：《Inari》紧凑像素全帧状态机（待机11f/起步2f/结束2f/行走8f/奔跑6f/急刹3f/4段18f攻/上斩5f/翻滚6f/受击3f/死亡5f）
+    // 玩家“朔”：《Inari》紧凑像素全帧状态机 + 独立中性灰阶刀光遮罩层（按当前佩刀动态染色，彻底杜绝红白藏锋串色！）
     const p = game.player;
+    const curBlade = CONFIG.BLADES[p.bladeId] || CONFIG.BLADES.cangfeng;
     const sakuAnchorY = this.assets.getSheetAnchorY('saku');
-    let pTex = null;
+    let pClip = 'idle';
+    let pParam = p.animTime;
+    let pByProg = false;
 
     if (p.state === 'dying' || p.state === 'dead') {
-      const prog = p.state === 'dead' ? 1 : (1 - Math.max(0, p.dyingTimer / Math.max(0.01, p.stateMaxTimer || 0.68)));
-      pTex = this._sampleSheetFrame('saku', 'death', prog, true);
+      pClip = 'death';
+      pParam = p.state === 'dead' ? 1 : (1 - Math.max(0, p.dyingTimer / Math.max(0.01, p.stateMaxTimer || 0.68)));
+      pByProg = true;
     } else if (p.state === 'hurt') {
-      const prog = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || CONFIG.PLAYER.HURT_STUN));
-      pTex = this._sampleSheetFrame('saku', 'hurt', prog, true);
+      pClip = 'hurt';
+      pParam = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || CONFIG.PLAYER.HURT_STUN));
+      pByProg = true;
     } else if (p.state === 'dodge') {
-      const prog = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || CONFIG.PLAYER.DODGE_DUR));
-      pTex = this._sampleSheetFrame('saku', 'roll', prog, true);
+      pClip = 'roll';
+      pParam = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || CONFIG.PLAYER.DODGE_DUR));
+      pByProg = true;
     } else if (p.state === 'sakuraDash') {
-      // 樱花斩 1/3/5 段高速飞旋穿梭姿态
-      pTex = this._sampleSheetFrame('saku', 'roll', p.animTime * 2.2, false);
+      pClip = 'roll';
+      pParam = p.animTime * 2.2;
+      pByProg = false;
     } else if (p.state === 'uppercut') {
-      const prog = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || CONFIG.PHYSICS.UPPERCUT_DUR));
-      pTex = this._sampleSheetFrame('saku', 'uppercut', prog, true);
+      pClip = 'uppercut';
+      pParam = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || CONFIG.PHYSICS.UPPERCUT_DUR));
+      pByProg = true;
     } else if (p.state === 'draw') {
-      const prog = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || 0.30));
-      pTex = this._sampleSheetFrame('saku', 'draw_slash', prog, true);
+      pClip = 'draw_slash';
+      pParam = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || 0.30));
+      pByProg = true;
     } else if (p.state === 'heavyWindup') {
-      const prog = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || CONFIG.PLAYER.HEAVY_WINDUP));
-      pTex = this._sampleSheetFrame('saku', 'heavy_windup', prog, true);
+      pClip = 'heavy_windup';
+      pParam = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || CONFIG.PLAYER.HEAVY_WINDUP));
+      pByProg = true;
     } else if (p.state === 'heavy') {
-      const prog = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || CONFIG.PLAYER.HEAVY_RECOVERY));
-      pTex = this._sampleSheetFrame('saku', 'heavy_slash', prog, true);
+      pClip = 'heavy_slash';
+      pParam = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || CONFIG.PLAYER.HEAVY_RECOVERY));
+      pByProg = true;
     } else if (p.state === 'counter') {
-      pTex = this._sampleSheetFrame('saku', 'sheathed_idle', p.animTime * 1.4, false);
+      pClip = 'sheathed_idle';
+      pParam = p.animTime * 1.4;
+      pByProg = false;
     } else if (p.state === 'art') {
-      const prog = 1 - Math.max(0, p.stateTimer / 0.30);
-      pTex = this._sampleSheetFrame('saku', 'atk4', prog, true);
+      pClip = 'atk4';
+      pParam = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || 0.30));
+      pByProg = true;
     } else if (p.state === 'attack') {
-      const clipName = `atk${Math.max(1, Math.min(4, p.attackStage || 1))}`;
-      const prog = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || 0.20));
-      pTex = this._sampleSheetFrame('saku', clipName, prog, true);
+      pClip = `atk${Math.max(1, Math.min(4, p.attackStage || 1))}`;
+      pParam = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || 0.20));
+      pByProg = true;
     } else if (!p.onGround) {
       if (p.vy < -65) {
-        const jProg = p.locoTimer > 0 ? (1 - p.locoTimer / 0.14) : 1.0;
-        pTex = this._sampleSheetFrame('saku', 'jump', jProg, true);
+        pClip = 'jump';
+        pParam = p.locoTimer > 0 ? (1 - p.locoTimer / 0.14) : 1.0;
+        pByProg = true;
       } else if (Math.abs(p.vy) <= 65) {
-        pTex = this._sampleSheetFrame('saku', 'apex', p.animTime, false);
+        pClip = 'apex';
+        pParam = p.animTime;
       } else {
-        pTex = this._sampleSheetFrame('saku', 'fall', p.animTime, false);
+        pClip = 'fall';
+        pParam = p.animTime;
       }
     } else if (p.locoPhase === 'skid' && p.locoTimer > 0) {
-      pTex = this._sampleSheetFrame('saku', 'skid', 1 - p.locoTimer / 0.17, true);
+      pClip = 'skid'; pParam = 1 - p.locoTimer / 0.17; pByProg = true;
     } else if (p.locoPhase === 'run_start' && p.locoTimer > 0) {
-      pTex = this._sampleSheetFrame('saku', 'run_start', 1 - p.locoTimer / 0.11, true);
+      pClip = 'run_start'; pParam = 1 - p.locoTimer / 0.11; pByProg = true;
     } else if (p.locoPhase === 'run_stop' && p.locoTimer > 0) {
-      pTex = this._sampleSheetFrame('saku', 'run_stop', 1 - p.locoTimer / 0.12, true);
+      pClip = 'run_stop'; pParam = 1 - p.locoTimer / 0.12; pByProg = true;
     } else if (p.locoPhase === 'land' && p.locoTimer > 0 && Math.abs(p.vx) < 25) {
-      pTex = this._sampleSheetFrame('saku', 'land', 1 - p.locoTimer / 0.11, true);
+      pClip = 'land'; pParam = 1 - p.locoTimer / 0.11; pByProg = true;
     } else if (p.locoPhase === 'walk' && Math.abs(p.vx) > 8) {
-      pTex = this._sampleSheetFrame('saku', 'walk', p.animTime, false);
+      pClip = 'walk'; pParam = p.animTime;
     } else if (Math.abs(p.vx) > 16) {
-      pTex = this._sampleSheetFrame('saku', 'run', p.animTime, false);
+      pClip = 'run'; pParam = p.animTime;
     } else if (p.sheathed) {
-      pTex = this._sampleSheetFrame('saku', 'sheathed_idle', p.animTime, false);
+      pClip = 'sheathed_idle'; pParam = p.animTime;
     } else {
-      // 11 帧呼吸待机循环
-      pTex = this._sampleSheetFrame('saku', 'idle', p.animTime, false);
+      pClip = 'idle'; pParam = p.animTime;
     }
+
+    const pTex = this._sampleSheetFrame('saku', pClip, pParam, pByProg);
+    const smearTex = this._sampleSheetFrame('saku_smear', pClip, pParam, pByProg);
 
     if (pTex) {
       const psp = this._getPooledSprite(this.entitySprites, this.entityLayer, eIdx++, pTex);
@@ -701,7 +752,7 @@ export class SceneRenderer {
       psp.scale.set(p.facing * CHAR_SCALE, CHAR_SCALE);
 
       if (p.state === 'hurt') psp.tint = 0xff9e94;
-      else if (p.state === 'counter') psp.tint = 0xbfeaff;
+      else if (p.state === 'counter') psp.tint = p.bladeId === 'wugou' ? 0xf4f7fb : 0xbfeaff;
       if (p.flashTimer > 0 && game.settings.flash) psp.tint = 0xffc8c0;
       if (p.invulnTimer > 0 && p.state !== 'dodge' && p.state !== 'dying' && Math.floor(game.time * 24) % 2 === 0) {
         psp.alpha = 0.74;
@@ -715,6 +766,24 @@ export class SceneRenderer {
         rsp.scale.set(p.facing * CHAR_SCALE, -CHAR_SCALE * 0.48);
         rsp.alpha = Math.max(0.08, 0.28 - (CONFIG.GROUND_Y - p.y) * 0.006);
         rsp.tint = 0x7eaac0;
+      }
+    }
+
+    // 独立动态着色刀光遮罩层（墨染上斩为笔直墨线故隐藏弯曲遮罩；其余全部按 curBlade.smearColor 精准上色！）
+    const hideSmear = !smearTex || p.state === 'dying' || p.state === 'dead' || p.state === 'hurt'
+      || (p.bladeId === 'moran' && p.state === 'uppercut');
+    if (this.playerSmearSprite) {
+      if (!hideSmear) {
+        this.playerSmearSprite.texture = smearTex;
+        this.playerSmearSprite.visible = true;
+        this.playerSmearSprite.anchor.set(0.5, sakuAnchorY);
+        this.playerSmearSprite.x = p.x;
+        this.playerSmearSprite.y = p.y;
+        this.playerSmearSprite.scale.set(p.facing * CHAR_SCALE, CHAR_SCALE);
+        this.playerSmearSprite.tint = curBlade.smearColor ?? curBlade.colorPrimary ?? 0xffffff;
+        this.playerSmearSprite.alpha = p.bladeId === 'moran' ? 0.92 : 0.96;
+      } else {
+        this.playerSmearSprite.visible = false;
       }
     }
 
@@ -745,9 +814,27 @@ export class SceneRenderer {
       } else if (it.kind === 'yoruhaAltar' && !game.flags.gotYoruha) {
         g.rect(it.x - 13, it.y - 36 + bob, 26, 3).fill({ color: 0xebe5d5 });
         drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xa67db8, 0.80);
+      } else if (it.kind === 'moranAltar' && !game.player.ownedBlades.moran) {
+        g.rect(it.x - 16, it.y - 36 + bob, 32, 3).fill({ color: 0xf2ece0 });
+        drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0x222633, 0.85);
+      } else if (it.kind === 'zhulongAltar' && !game.player.ownedBlades.zhulong) {
+        g.rect(it.x - 17, it.y - 36 + bob, 34, 3).fill({ color: 0xffd175 });
+        drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xf28238, 0.88);
+      } else if (it.kind === 'eguiAltar' && !game.player.ownedBlades.egui) {
+        g.rect(it.x - 15, it.y - 36 + bob, 30, 3).fill({ color: 0xff6b7a });
+        drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xc92a3e, 0.88);
+      } else if (it.kind === 'bailuAltar' && !game.player.ownedBlades.bailu) {
+        g.rect(it.x - 17, it.y - 36 + bob, 34, 3).fill({ color: 0xffffff });
+        drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xc2ecff, 0.90);
+      } else if (it.kind === 'chanshiyuAltar' && !game.player.ownedBlades.chanshiyu) {
+        g.rect(it.x - 16, it.y - 36 + bob, 32, 3).fill({ color: 0xf4fce8 });
+        drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xc6e89e, 0.88);
+      } else if (it.kind === 'wugouAltar' && !game.player.ownedBlades.wugou) {
+        g.rect(it.x - 16, it.y - 36 + bob, 32, 3).fill({ color: 0xd8e8ff });
+        drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xffffff, 0.92);
       } else if (it.kind === 'xiaolingBlade' && !game.flags.pickedXiaolingBlade) {
         drawImpactStar(g, it.x, it.y - 24 + bob, 9, 0xd6b667, 0.85);
-      } else if (it.kind === 'hiddenSoul' && !game.flags.gotHiddenShrineSoul) {
+      } else if ((it.kind === 'hiddenSoul' && !game.flags.gotHiddenShrineSoul) || (it.kind === 'hiddenSoulCh2' && !game.flags.gotHiddenSoulCh2)) {
         drawImpactStar(g, it.x, it.y - 28 + bob, 12, 0xe0533c, 0.92);
       } else if (it.kind === 'northGate' && !game.flags.inscriptionResolved) {
         const pulse = 0.55 + 0.35 * Math.sin(game.time * 4);
@@ -756,9 +843,10 @@ export class SceneRenderer {
       }
     }
 
-    if (stage.id === 'rust_bell_hall' && game.bossActive) {
+    if ((stage.id === 'rust_bell_hall' || stage.id === 'shirasagi_ferry') && game.bossActive && stage.bossArenaMinX) {
       const pulse = 0.6 + 0.3 * Math.sin(game.time * 6);
-      g.rect(stage.bossArenaMinX - 2, CONFIG.GROUND_Y - 130, 3, 130).fill({ color: 0xe0533c, alpha: pulse });
+      const wallCol = stage.id === 'shirasagi_ferry' ? 0xf28238 : 0xe0533c;
+      g.rect(stage.bossArenaMinX - 2, CONFIG.GROUND_Y - 130, 3, 130).fill({ color: wallCol, alpha: pulse });
     }
 
     // 玩家状态特效：彻底移除格格不入的大红圆环与大星芒！改用细腻 1:1 低像素鞘口微光精灵
@@ -783,11 +871,12 @@ export class SceneRenderer {
     } else if (this.sheatheGlintSprite) {
       this.sheatheGlintSprite.visible = false;
     }
-    if (p.counterActive) {
-      g.circle(p.x, p.y - 17, 17 + Math.sin(game.time * 20) * 1.5).stroke({ width: 1.8, color: 0x9ec9d6, alpha: 0.85 });
+    if (p.counterActive || p.mirrorCounterActive) {
+      const cCol = p.mirrorCounterActive ? 0xffffff : 0x9ec9d6;
+      g.circle(p.x, p.y - 17, 17 + Math.sin(game.time * 20) * 1.5).stroke({ width: 2.0, color: cCol, alpha: 0.90 });
     }
     if (p.state === 'heavyWindup') {
-      drawImpactStar(g, p.x - p.facing * 4, p.y - 28, 9, 0xd6b667, 0.85);
+      drawImpactStar(g, p.x - p.facing * 4, p.y - 28, 9, b.smearColor ?? b.colorGlow, 0.85);
     }
 
     // 敌人预警红/金十字星芒、弓取红线、血条、夜标
@@ -862,6 +951,22 @@ export class SceneRenderer {
         drawInkRibbonProjectile(g, pr, game.time);
       } else if (pr.kind === 'sakuraVortex') {
         drawSakuraVortexProjectile(g, pr, game.time);
+      } else if (pr.kind === 'lavaPillar') {
+        drawLavaPillarProjectile(g, pr, game.time);
+      } else if (pr.kind === 'fireRing') {
+        drawFireRingProjectile(g, pr, game.time);
+      } else if (pr.kind === 'frostFeather' || pr.kind === 'frostShard') {
+        drawFrostFeatherProjectile(g, pr);
+      } else if (pr.kind === 'frostMirror') {
+        drawFrostMirrorProjectile(g, pr, game.time);
+      } else if (pr.kind === 'sonicPulse') {
+        drawSonicPulseProjectile(g, pr);
+      } else if (pr.kind === 'sonicSlash') {
+        if (pr.timer <= 0.14) {
+          const a = Math.max(0, pr.life / 0.18);
+          g.moveTo(pr.x - 24, pr.y - 14).lineTo(pr.x + 24, pr.y + 14).stroke({ width: 2.6, color: 0xc6e89e, alpha: a });
+          g.moveTo(pr.x - 24, pr.y - 14).lineTo(pr.x + 24, pr.y + 14).stroke({ width: 1.2, color: 0xf4fce8, alpha: a });
+        }
       } else if (pr.kind === 'inkWave') {
         const dir = pr.vx >= 0 ? 1 : -1;
         drawStyledSlash(g, {
@@ -962,6 +1067,8 @@ export class SceneRenderer {
         g.rect(sx, sy, 3.2, 2.2).fill({ color: wp.col, alpha: 0.70 });
       } else if (wp.kind === 'sakura') {
         g.ellipse(sx, sy, 3.5, 2.0).fill({ color: wp.col, alpha: 0.82 });
+      } else if (wp.kind === 'snow') {
+        g.circle(sx, sy, wp.r || 2.1).fill({ color: 0xdaf4ff, alpha: 0.78 });
       } else if (wp.kind === 'leaf') {
         g.ellipse(sx, sy, 4.0, 1.8).fill({ color: 0xb4774f, alpha: 0.75 });
       }

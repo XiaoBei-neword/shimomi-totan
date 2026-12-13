@@ -62,6 +62,7 @@ export const STAGES = {
       { id: 'dojo_sign', kind: 'sign', label: '阅读演武木牌', x: 1430, y: GY, r: 38 }
     ],
     portals: [
+      { x: 34, y: GY, r: 42, toMap: 'sumizome_hermitage', toX: 110, toY: GY, label: '← 西北山道 · 往墨染旧庵（第二章）', auto: true, requireFlag: 'chapter2Unlocked' },
       { x: 2110, y: GY, r: 52, toMap: 'ukoku_ridge', toX: 90, toY: GY, label: '往雨哭岭 →', auto: true }
     ],
     spawns: [
@@ -231,5 +232,199 @@ export const STAGES = {
       { x: 36, y: GY, r: 42, toMap: 'hiiragi_town', toX: 900, toY: GY, label: '← 返回柊町', auto: true }
     ],
     spawns: []
+  },
+
+  // =========================================================================
+  // ================= 第二章《百炉百鬼》三座全新可玩横版关卡 =================
+  // =========================================================================
+
+  // ================= 5. 墨染旧庵 · 残卷墨池（第二章序幕 · 墨童 + 第11铭 墨染） =================
+  sumizome_hermitage: {
+    id: 'sumizome_hermitage',
+    name: '墨染旧庵 · 残卷墨池',
+    bgKey: 'bg_moran_hermitage',
+    width: 2380,
+    weather: 'rain',
+    groundStyle: 'hermitage',
+    ambientTint: 0x0f121a,
+    shrineX: 210,
+    platforms: [
+      { x: 580, y: GY - 64, w: 150, style: 'roof' },   // 破旧草庵飞檐
+      { x: 920, y: GY - 118, w: 160, style: 'wood' },  // 悬空画架竹台（藏有第二章刀魄 ×1！）
+      { x: 1340, y: GY - 66, w: 130, style: 'wood' },  // 墨池残桥木台
+      { x: 1740, y: GY - 76, w: 170, style: 'stone' }  // 残卷石坛（墨染供刀台）
+    ],
+    puddles: [
+      { x: 260, w: 180 },
+      { x: 760, w: 260 },
+      { x: 1320, w: 240 },
+      { x: 1880, w: 220 }
+    ],
+    props: [
+      { type: 'shrine', x: 210, y: GY, layer: 'back' },
+      { type: 'lantern', x: 295, y: GY, layer: 'back', glow: true },
+      { type: 'bamboo', x: 460, y: GY, layer: 'back' },
+      { type: 'house', x: 655, y: GY, layer: 'back', glow: true },
+      { type: 'bladeMound', x: 1000, y: GY - 118, layer: 'back' }, // 悬空刀魄处
+      { type: 'lantern', x: 950, y: GY - 118, layer: 'back', glow: true },
+      { type: 'bladeMound', x: 1180, y: GY, layer: 'back' },
+      { type: 'bamboo', x: 1480, y: GY, layer: 'back' },
+      { type: 'altar', x: 1825, y: GY - 76, layer: 'back', glow: true, glowTint: 0xf2ece0 }, // 墨染刀台
+      { type: 'lantern', x: 1765, y: GY - 76, layer: 'back', glow: true },
+      { type: 'torii', x: 2220, y: GY, layer: 'back' },
+      { type: 'bamboo', x: 860, y: GY + 14, layer: 'front' },
+      { type: 'pine', x: 1620, y: GY + 16, layer: 'front' }
+    ],
+    npcs: [
+      { id: 'painter', name: '墨童', title: '残庵守卷人', sprite: 'painter', x: 420, y: GY, facing: -1, interact: 'npc_painter' }
+    ],
+    interactables: [
+      { id: 'hermitage_shrine', kind: 'shrine', label: '墨池古祠（休整 / 供奉 20 铜钱）', x: 210, y: GY, r: 46 },
+      { id: 'hermitage_mound', kind: 'mound', label: '听刀 · 残卷笔冢', x: 1180, y: GY, r: 42, loreIdx: 5 },
+      { id: 'ch2_hidden_soul', kind: 'hiddenSoulCh2', label: '画架竹台 · 拾取隐匿刀魄', x: 1000, y: GY - 118, r: 44 },
+      { id: 'moran_altar', kind: 'moranAltar', label: '残卷墨池刀台 · 第十一铭【墨染】', x: 1825, y: GY - 76, r: 52 }
+    ],
+    portals: [
+      { x: 36, y: GY, r: 42, toMap: 'hiiragi_town', toX: 110, toY: GY, label: '← 返回柊町', auto: true },
+      { x: 2310, y: GY, r: 52, toMap: 'akaro_forge_city', toX: 95, toY: GY, label: '往赤炭炉城 →', auto: true }
+    ],
+    spawns: [
+      { type: 'ashigaru', x: 820, y: GY },
+      { type: 'archer', x: 1380, y: GY - 66 },
+      { type: 'ashigaru', x: 1520, y: GY },
+      { type: 'ashigaru', x: 2040, y: GY },
+      { type: 'archer', x: 2120, y: GY }
+    ]
+  },
+
+  // ================= 6. 赤炭炉城 · 火取古窑（火取长老炉翁 + 抉择 + 烛龙 + 饿鬼） =================
+  akaro_forge_city: {
+    id: 'akaro_forge_city',
+    name: '赤炭炉城 · 火取古窑',
+    bgKey: 'bg_akaro_forge',
+    width: 3180,
+    weather: 'ash',
+    groundStyle: 'forge',
+    ambientTint: 0x22120e,
+    shrineX: 230,
+    platforms: [
+      { x: 520, y: GY - 68, w: 165, style: 'stone' },  // 古窑石栈 1
+      { x: 960, y: GY - 64, w: 140, style: 'wood' },   // 吊桥跳台
+      { x: 1180, y: GY - 122, w: 200, style: 'stone' },// 高窑锻台（烛龙供刀石台）
+      { x: 1740, y: GY - 66, w: 145, style: 'stone' }, // 铁灰瓮城台
+      { x: 2360, y: GY - 72, w: 180, style: 'wood' },  // 百鬼暗桩藏刃台（饿鬼）
+      { x: 2740, y: GY - 62, w: 130, style: 'stone' }  // 东城门哨台
+    ],
+    puddles: [
+      { x: 640, w: 120 },
+      { x: 1580, w: 160 }
+    ],
+    props: [
+      { type: 'torii', x: 95, y: GY, layer: 'back' },
+      { type: 'shrine', x: 230, y: GY, layer: 'back' },
+      { type: 'house', x: 460, y: GY, layer: 'back', glow: true },
+      { type: 'lantern', x: 350, y: GY, layer: 'back', glow: true },
+      { type: 'lantern', x: 680, y: GY, layer: 'back', glow: true },
+      { type: 'bladeMound', x: 840, y: GY, layer: 'back' },
+      { type: 'altar', x: 1280, y: GY - 122, layer: 'back', glow: true, glowTint: 0xf28238 }, // 烛龙刀台
+      { type: 'lantern', x: 1210, y: GY - 122, layer: 'back', glow: true },
+      { type: 'lantern', x: 1350, y: GY - 122, layer: 'back', glow: true },
+      { type: 'house', x: 1620, y: GY, layer: 'back', glow: true },
+      { type: 'bladeRack', x: 2390, y: GY - 72, layer: 'back', glow: true },
+      { type: 'altar', x: 2460, y: GY - 72, layer: 'back', glow: true, glowTint: 0xc92a3e },  // 饿鬼刀台
+      { type: 'torii', x: 3020, y: GY, layer: 'back' },
+      { type: 'lantern', x: 2940, y: GY, layer: 'back', glow: true },
+      { type: 'pine', x: 1470, y: GY + 16, layer: 'front' },
+      { type: 'bamboo', x: 2150, y: GY + 16, layer: 'front' }
+    ],
+    npcs: [
+      { id: 'elder', name: '火取炉翁', title: '祖窑长老', sprite: 'elder', x: 470, y: GY, facing: -1, interact: 'npc_elder' }
+    ],
+    interactables: [
+      { id: 'forge_shrine', kind: 'shrine', label: '祖炉神社（休整 / 供奉 20 铜钱）', x: 230, y: GY, r: 46 },
+      { id: 'forge_mound', kind: 'mound', label: '听刀 · 赤炭祖碑', x: 840, y: GY, r: 42, loreIdx: 6 },
+      { id: 'zhulong_altar', kind: 'zhulongAltar', label: '祖窑熔火台 · 第四铭【烛龙】', x: 1280, y: GY - 122, r: 52 },
+      { id: 'egui_altar', kind: 'eguiAltar', label: '百鬼暗桩血匣 · 第八铭【饿鬼】', x: 2460, y: GY - 72, r: 52 }
+    ],
+    portals: [
+      { x: 36, y: GY, r: 42, toMap: 'sumizome_hermitage', toX: 2210, toY: GY, label: '← 返回墨染旧庵', auto: true },
+      { x: 3115, y: GY, r: 52, toMap: 'shirasagi_ferry', toX: 95, toY: GY, label: '往白鹭渡寒湖 →', auto: true }
+    ],
+    spawns: [
+      { type: 'ashigaru', x: 760, y: GY },
+      { type: 'archer', x: 1020, y: GY - 64 },
+      { type: 'furnaceWarden', x: 1290, y: GY, uniqueId: 'forge_warden' },
+      { type: 'ashigaru', x: 1790, y: GY },
+      { type: 'archer', x: 1810, y: GY - 66 },
+      { type: 'ashigaru', x: 2240, y: GY },
+      { type: 'ashigaru', x: 2640, y: GY },
+      { type: 'archer', x: 2800, y: GY - 62 }
+    ]
+  },
+
+  // ================= 7. 白鹭渡 · 雾镜寒湖（渡船老翁 + 白鹭/蝉时雨/无垢 + Boss 炎镜终战） =================
+  shirasagi_ferry: {
+    id: 'shirasagi_ferry',
+    name: '白鹭渡 · 雾镜寒湖',
+    bgKey: 'bg_shirasagi_ferry',
+    width: 3360,
+    weather: 'snow',
+    groundStyle: 'ice',
+    ambientTint: 0x0e1928,
+    shrineX: 230,
+    bossTriggerX: 2260,
+    bossArenaMinX: 2140,
+    bossArenaMaxX: 3280,
+    platforms: [
+      { x: 640, y: GY - 62, w: 140, style: 'wood' },   // 寒汀断桥
+      { x: 1060, y: GY - 118, w: 190, style: 'roof' }, // 枯禅钟楼飞檐（蝉时雨！）
+      { x: 1580, y: GY - 68, w: 165, style: 'stone' }, // 雾镜残台（无垢！）
+      { x: 2340, y: GY - 72, w: 120, style: 'wood' },  // Boss 战左湖木栈台
+      { x: 2940, y: GY - 72, w: 120, style: 'wood' }   // Boss 战右湖木栈台
+    ],
+    puddles: [
+      { x: 140, w: 380 },
+      { x: 780, w: 420 },
+      { x: 1460, w: 460 },
+      { x: 2220, w: 940 }
+    ],
+    props: [
+      { type: 'shrine', x: 230, y: GY, layer: 'back' },
+      { type: 'lantern', x: 315, y: GY, layer: 'back', glow: true },
+      { type: 'altar', x: 540, y: GY, layer: 'back', glow: true, glowTint: 0xc2ecff },         // 白鹭刀台
+      { type: 'pine', x: 760, y: GY, layer: 'back' },
+      { type: 'bladeMound', x: 920, y: GY, layer: 'back' },
+      { type: 'altar', x: 1155, y: GY - 118, layer: 'back', glow: true, glowTint: 0xc6e89e },  // 蝉时雨刀台
+      { type: 'lantern', x: 1090, y: GY - 118, layer: 'back', glow: true },
+      { type: 'altar', x: 1660, y: GY - 68, layer: 'back', glow: true, glowTint: 0xffffff },   // 无垢刀台
+      { type: 'lantern', x: 1600, y: GY - 68, layer: 'back', glow: true },
+      { type: 'shrine', x: 1990, y: GY, layer: 'back' },                                        // Boss 前重整寒祠
+      { type: 'lantern', x: 2065, y: GY, layer: 'back', glow: true },
+      { type: 'torii', x: 2150, y: GY, layer: 'back' },                                         // 湖心红鸟居（Boss 竞技场入口）
+      { type: 'lantern', x: 2560, y: GY, layer: 'back', glow: true },
+      { type: 'lantern', x: 3060, y: GY, layer: 'back', glow: true },
+      { type: 'sakura', x: 3230, y: GY, layer: 'back' }
+    ],
+    npcs: [
+      { id: 'ferryman', name: '渡船老翁', title: '寒湖守渡人', sprite: 'ferryman', x: 400, y: GY, facing: -1, interact: 'npc_ferryman' }
+    ],
+    interactables: [
+      { id: 'ferry_shrine', kind: 'shrine', label: '白鹭寒社（休整 / 供奉 20 铜钱）', x: 230, y: GY, r: 46 },
+      { id: 'bailu_altar', kind: 'bailuAltar', label: '寒汀冰石台 · 第五铭【白鹭】', x: 540, y: GY, r: 48 },
+      { id: 'ferry_mound', kind: 'mound', label: '听刀 · 断船残碑', x: 920, y: GY, r: 42, loreIdx: 7 },
+      { id: 'chanshiyu_altar', kind: 'chanshiyuAltar', label: '枯禅风铃台 · 第六铭【蝉时雨】', x: 1155, y: GY - 118, r: 52 },
+      { id: 'wugou_altar', kind: 'wugouAltar', label: '雾镜净石台 · 第七铭【无垢】', x: 1660, y: GY - 68, r: 52 },
+      { id: 'ferry_boss_shrine', kind: 'shrine', label: '鸟居前寒祠（Boss 战前休整）', x: 1990, y: GY, r: 48 },
+      { id: 'enkyo_aftermath', kind: 'enkyoAftermath', label: '面对寒湖跪地的炎镜（第二章抉择）', x: 2780, y: GY, r: 60, requireFlag: 'bossEnkyoDefeated' }
+    ],
+    portals: [
+      { x: 36, y: GY, r: 42, toMap: 'akaro_forge_city', toX: 3010, toY: GY, label: '← 返回赤炭炉城', auto: true }
+    ],
+    spawns: [
+      { type: 'ashigaru', x: 840, y: GY },
+      { type: 'archer', x: 1120, y: GY - 118 },
+      { type: 'ashigaru', x: 1380, y: GY },
+      { type: 'monk', x: 1790, y: GY, uniqueId: 'ferry_monk' }
+    ]
   }
 };

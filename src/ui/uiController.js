@@ -23,6 +23,7 @@ export class UIController {
       title: $('ui-title'),
       titleCtrlModal: $('title-controls-modal'),
       btnTitleStart: $('btn-title-start'),
+      btnTitleCh2: $('btn-title-ch2'),
       btnTitleMv: $('btn-title-mv'),
       btnTitleControls: $('btn-title-controls'),
       btnTitleFullscreen: $('btn-title-fullscreen'),
@@ -45,13 +46,7 @@ export class UIController {
       fengyiLabel: $('hud-fengyi-label'),
       pips: [$('pip-0'), $('pip-1'), $('pip-2')],
       stance: $('hud-stance'),
-      slots: {
-        cangfeng: $('slot-cangfeng'),
-        dansui: $('slot-dansui'),
-        yoruha: $('slot-yoruha'),
-        moran: $('slot-moran'),
-        sakura: $('slot-sakura')
-      },
+      bladeSlotsWrap: $('hud-blade-slots'),
       med: $('hud-med'),
       artName: $('hud-art-name'),
       bladeLv: $('hud-blade-lv'),
@@ -77,6 +72,7 @@ export class UIController {
 
       bossBar: $('ui-boss-bar'),
       bossPhaseSeal: $('boss-phase-seal'),
+      bossName: $('boss-name'),
       bossHpText: $('boss-hp-text'),
       bossBarFill: $('boss-bar-fill'),
 
@@ -116,11 +112,13 @@ export class UIController {
       btnDeathRetry: $('btn-death-retry'),
 
       ending: $('ui-ending'),
+      endingTitle: $('ending-title'),
       endingSeal: $('ending-seal'),
       endingSub: $('ending-sub'),
       endingBody: $('ending-body'),
       endingStats: $('ending-stats'),
       endingFlags: $('ending-flags'),
+      btnEndingCh2: $('btn-ending-ch2'),
       btnEndingRestart: $('btn-ending-restart')
     };
 
@@ -142,6 +140,12 @@ export class UIController {
       this.audio.playUiClick();
       e.titleCtrlModal.classList.remove('open');
       this.game.startOpeningMv(false);
+    });
+    e.btnTitleCh2?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.audio.playUiClick();
+      e.titleCtrlModal.classList.remove('open');
+      this.game.startChapterTwo(false);
     });
     e.btnTitleMv.addEventListener('click', () => {
       this.audio.unlock();
@@ -208,6 +212,10 @@ export class UIController {
     e.btnDeathRetry.addEventListener('click', () => {
       this.audio.playUiClick();
       this.game.respawnAfterDeath();
+    });
+    e.btnEndingCh2?.addEventListener('click', () => {
+      this.audio.playUiClick();
+      this.game.startChapterTwo(true);
     });
     e.btnEndingRestart.addEventListener('click', () => {
       this.audio.playUiClick();
@@ -324,9 +332,10 @@ export class UIController {
         <!-- 远山墨线剪影 -->
         <path d="M0,56 L14,36 L27,48 L43,22 L59,38 L76,20 L92,37 L100,28 L100,100 L0,100 Z" fill="#1a1f2c" opacity="0.45" />
         <path d="M0,84 Q24,78 48,86 T100,82 L100,100 L0,100 Z" fill="#101826" opacity="0.65" />
-        <!-- 未解锁区域迷雾云团 -->
-        <ellipse cx="52" cy="30" rx="44" ry="22" fill="url(#fogLocked)" />
-        <text x="6" y="10" fill="#a3a8b0" font-size="3.1" opacity="0.55" font-family="serif">霜见北境 · 未解锁迷雾区</text>
+        <!-- 未解锁区域迷雾云团（仅笼罩第三章北境） -->
+        <ellipse cx="56" cy="20" rx="34" ry="14" fill="url(#fogLocked)" />
+        <text x="6" y="10" fill="#a3a8b0" font-size="3.1" opacity="0.58" font-family="serif">第三章 · 樱月古丘与月见天守（未解锁）</text>
+        <text x="6" y="54" fill="#f28238" font-size="3.0" opacity="0.72" font-family="serif">第二章 · 百炉百鬼（已开放）</text>
         <text x="6" y="94" fill="#d6b667" font-size="3.1" opacity="0.65" font-family="serif">第一章 · 柊町与雨哭岭</text>
         ${linesHtml}
       </svg>`;
@@ -381,6 +390,11 @@ export class UIController {
       return `<button class="md-blade-link" data-jump-blade="${bid}">${item.num}. ${item.name}${owned ? '（已获）' : '（未解锁）'}</button>`;
     }).join('');
 
+    const canTravel = reg.playable && reg.stageId && st !== 'current' && st !== 'locked';
+    const travelHtml = canTravel
+      ? `<div style="margin-top:6px;"><button id="btn-map-fast-travel" class="jp-btn" style="width:100%;padding:8px 14px;font-size:15px;">驿传前往【${reg.name.split(' · ')[0]}】</button></div>`
+      : '';
+
     const panel = this.els.mapDetailPanel;
     panel.innerHTML = `
       <div class="md-head">
@@ -393,6 +407,7 @@ export class UIController {
       <div><span class="md-status-pill ${st}">${statusTextMap[st]}</span></div>
       <div class="md-desc">${reg.desc}</div>
       ${progressHtml}
+      ${travelHtml}
       <div class="md-box">
         <b>${st === 'locked' ? '解锁条件' : '通路指引'}：</b>${reg.unlockHint}
       </div>
@@ -405,6 +420,10 @@ export class UIController {
         <div class="md-tags">${bladeBtns || '<span class="md-tag">本殿主线决战区</span>'}</div>
       </div>`;
 
+    panel.querySelector('#btn-map-fast-travel')?.addEventListener('click', () => {
+      this.audio.playUiClick();
+      game.fastTravelTo(reg.stageId);
+    });
     panel.querySelectorAll('.md-blade-link').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.audio.playUiClick();
@@ -535,16 +554,30 @@ export class UIController {
     e.stance.textContent = p.sheathed ? (p.bladeId === 'moran' ? '收刀攒墨' : '收刀蓄势') : '拔刀';
     e.stance.classList.toggle('sheathed', p.sheathed);
 
-    ['cangfeng', 'dansui', 'yoruha', 'moran', 'sakura'].forEach((id) => {
-      const chip = e.slots[id];
-      if (!chip) return;
-      const owned = !!p.ownedBlades[id];
-      if (chip.classList.contains('extra-slot')) {
-        chip.style.display = owned ? 'inline-block' : 'none';
-      }
-      chip.classList.toggle('owned', owned);
-      chip.classList.toggle('active', p.bladeId === id);
-    });
+    // 动态渲染全部已解锁佩刀槽位（支持 1-0 共 10 把名刀 + Q 键轮换，绝不溢出）
+    const bladeOrder = ['cangfeng', 'dansui', 'yoruha', 'zhulong', 'bailu', 'chanshiyu', 'wugou', 'egui', 'moran', 'sakura'];
+    const sig = bladeOrder.map((id) => `${id}:${p.ownedBlades[id] ? 1 : 0}:${p.bladeId === id ? 1 : 0}`).join('|');
+    if (e.bladeSlotsWrap && this._lastBladeSlotsSig !== sig) {
+      this._lastBladeSlotsSig = sig;
+      const html = bladeOrder
+        .filter((id) => !!p.ownedBlades[id] || id === 'cangfeng' || id === 'dansui' || id === 'yoruha')
+        .map((id) => {
+          const bd = CONFIG.BLADES[id];
+          const owned = !!p.ownedBlades[id];
+          const active = p.bladeId === id;
+          const keyLabel = bd.slot === 10 ? '0' : String(bd.slot);
+          const borderCol = active ? bd.hexPrimary : '';
+          const styleStr = active ? `style="border-color:${borderCol};box-shadow:0 0 8px ${borderCol}66;"` : '';
+          return `<span class="blade-chip ${id}${owned ? ' owned' : ''}${active ? ' active' : ''}" data-hud-blade="${id}" ${styleStr}>${keyLabel} ${bd.name}</span>`;
+        }).join('');
+      e.bladeSlotsWrap.innerHTML = html;
+      e.bladeSlotsWrap.querySelectorAll('[data-hud-blade]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          game.combat.switchBlade(game, chip.dataset.hudBlade);
+          this.updateHud(game);
+        });
+      });
+    }
 
     if (e.hudBladeCount) {
       const ownedCount = CONFIG.BLADE_CODEX.filter((c) => !!p.ownedBlades[c.id]).length;
@@ -568,6 +601,7 @@ export class UIController {
       e.bossBar.classList.add('active');
       const seals = ['', '壹', '贰', '叁'];
       e.bossPhaseSeal.textContent = seals[boss.phase] || '壹';
+      if (e.bossName) e.bossName.textContent = boss.name;
       e.bossHpText.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
       e.bossBarFill.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
     } else {
@@ -578,7 +612,25 @@ export class UIController {
 
   _getObjective(game) {
     const f = game.flags;
-    if (f.bossDefeated) return '与裂钟下的十文字决断终局';
+    const stId = game.stage ? game.stage.id : '';
+    if (f.chapter2Unlocked || stId === 'sumizome_hermitage' || stId === 'akaro_forge_city' || stId === 'shirasagi_ferry') {
+      if (f.bossEnkyoDefeated) return '与寒湖跪地的【炎镜】对话，决断第二章终局';
+      if (stId === 'sumizome_hermitage') {
+        return game.player.ownedBlades.moran
+          ? '已得【墨染】，继续向东赴【赤炭炉城】寻火取炉翁'
+          : '与守卷墨童交谈，向东跃上残卷石台取第十一铭【墨染】';
+      }
+      if (stId === 'akaro_forge_city') {
+        if (!f.elderChoiceResolved) return '向右与祖窑长老【火取炉翁】商议炉火大计';
+        return game.player.ownedBlades.zhulong
+          ? '已得【烛龙】，可探东侧百鬼暗桩【饿鬼】或东赴【白鹭渡】'
+          : '击败炉守重甲、跃上高窑取【烛龙】，再向东前往【白鹭渡】';
+      }
+      if (stId === 'shirasagi_ferry') {
+        return '寻齐寒湖三刃（白鹭 / 蝉时雨 / 无垢），踏入湖心红鸟居决战【炎镜】！';
+      }
+    }
+    if (f.bossDefeated) return '与裂钟下的十文字决断终局（或前往柊町西侧山道赴第二章）';
     if (f.inscriptionResolved) return '前往柊町中街北鸟居按 [E] 进入【锈钟堂】决战十文字';
     if (f.gotInscription) {
       if (!f.gotYoruha) return '可向右击破铁伞僧夺锈钥探瀑布隐洞，或返柊町见千代';
@@ -609,6 +661,7 @@ export class UIController {
 
     // 2. 传送口方向路标
     for (const ptData of game.stage.portals || []) {
+      if (ptData.requireFlag && !game.flags[ptData.requireFlag]) continue;
       const pt = r.worldToScreen(ptData.x, ptData.y - 72, game.camX);
       const cx = Math.max(76, Math.min(sw - 76, pt.x));
       if (pt.x > -120 && pt.x < sw + 120) {
@@ -616,7 +669,7 @@ export class UIController {
       }
     }
 
-    // 3. 敌人预警 / 破绽 / 夜标高可读标签
+    // 3. 敌人预警 / 破绽 / 冻结 / 灼烧高可读标签
     for (const en of game.enemies) {
       if (en.dead || en.dying || en.type === 'dummy') continue;
       if (en.state === 'windup' && en.attackType === 'thrust') {
@@ -625,9 +678,12 @@ export class UIController {
       } else if (en.isBoss && en.state === 'stagger') {
         const pt = r.worldToScreen(en.x, en.y - 68, game.camX);
         if (inView(pt.x)) parts.push(`<div class="wlabel-warn stagger" style="left:${pt.x.toFixed(1)}px;top:${pt.y.toFixed(1)}px">破绽！拔刀反击</div>`);
-      } else if (en.type === 'monk' && en.state === 'guardBroken') {
+      } else if ((en.type === 'monk' || en.type === 'furnaceWarden') && en.state === 'guardBroken') {
         const pt = r.worldToScreen(en.x, en.y - 56, game.camX);
         if (inView(pt.x)) parts.push(`<div class="wlabel-warn stagger" style="left:${pt.x.toFixed(1)}px;top:${pt.y.toFixed(1)}px">已破防</div>`);
+      } else if (en.frozenTimer > 0) {
+        const pt = r.worldToScreen(en.x, en.y - en.height - 16, game.camX);
+        if (inView(pt.x)) parts.push(`<div class="wlabel-warn" style="left:${pt.x.toFixed(1)}px;top:${pt.y.toFixed(1)}px;background:#244a6e;border-color:#c2ecff;">寒霜冻结</div>`);
       }
     }
 
@@ -812,9 +868,9 @@ export class UIController {
       }
     );
 
-    // 2. 佩刀锻造
+    // 2. 佩刀锻造（支持全部十把可玩佩刀！）
     const forgeList = addSection('火取锻刀（刀魄稀缺，请斟酌取舍）');
-    ['cangfeng', 'dansui', 'yoruha', 'moran', 'sakura'].forEach((bid) => {
+    Object.keys(CONFIG.BLADES).forEach((bid) => {
       if (!game.player.ownedBlades[bid]) return;
       const b = CONFIG.BLADES[bid];
       const lv = game.player.bladeLevels[bid] || 1;
@@ -829,6 +885,9 @@ export class UIController {
       if (bid === 'dansui' && game.flags.rescuedApprentice) {
         baseCopper = Math.max(0, baseCopper - econ.APPRENTICE_DANSUI_DISCOUNT);
         extraNote = '（救学徒优惠 -20 铜钱）';
+      } else if (bid === 'zhulong' && game.flags.protectedHearth) {
+        baseCopper = Math.max(0, baseCopper - 20);
+        extraNote = '（护祖炉优惠 -20 铜钱）';
       }
       const finalCopper = this._getDiscountedCopper(baseCopper, game);
       const needSoul = costSpec.soul;
@@ -906,12 +965,16 @@ export class UIController {
     this.setScreen('death');
   }
 
-  showEnding(game, choice) {
-    const data = game.dialogue.buildEndingData(game, choice);
+  showEnding(game, choice, isChapterTwo = false) {
+    const data = isChapterTwo
+      ? game.dialogue.buildChapterTwoEndingData(game, choice)
+      : game.dialogue.buildEndingData(game, choice);
     const t = game.telemetry;
     const f = game.flags;
     const e = this.els;
 
+    if (e.endingTitle) e.endingTitle.textContent = data.title || (isChapterTwo ? '第二章 · 完' : '第一章 · 完');
+    if (e.btnEndingCh2) e.btnEndingCh2.style.display = isChapterTwo ? 'none' : 'inline-block';
     e.endingSeal.textContent = data.seal;
     e.endingSub.textContent = data.sub;
     e.endingBody.textContent = data.body;
@@ -931,13 +994,19 @@ export class UIController {
       `<div>终局名望<b>${game.fame}</b></div>` +
       `<div>余钱 / 刀魄<b>${game.copper} / ${game.souls}</b></div>`;
 
-    const flagSummary = [
-      `雨哭岭遇袭：${f.rescuedApprentice ? '救出学徒阿辰' : (f.chasedCulprit ? '追截信使夺钱' : '未经')}`,
-      `小铃的刀：${f.returnedXiaolingBlade ? '归还胁差' : (f.keptXiaolingBlade ? '私留化魄' : '未结')}`,
-      `雨中的信：${f.deliveredLetter ? '送达石灯笼' : (f.burnedLetter ? '当场烧毁' : '未结')}`,
-      `刀铭归属：${f.gaveInscriptionToChiyo ? '交千代封印' : (f.keptInscription ? '自己留存' : '未决')}`,
-      `持有佩刀：${CONFIG.BLADE_CODEX.filter((c) => !!game.player.ownedBlades[c.id]).map((c) => c.name).join(' / ')}`
-    ];
+    const flagSummary = isChapterTwo
+      ? [
+        `赤炭祖炉：${f.protectedHearth ? '护住火脉' : (f.seizedDemonIron ? '强夺妖铁' : '未经')}`,
+        `第二章终局：${choice === 'shoulu' ? '守炉护铭' : (choice === 'fenshi' ? '焚誓破执' : '吞火鬼主')}`,
+        `持有佩刀：${CONFIG.BLADE_CODEX.filter((c) => !!game.player.ownedBlades[c.id]).map((c) => c.name).join(' / ')}`
+      ]
+      : [
+        `雨哭岭遇袭：${f.rescuedApprentice ? '救出学徒阿辰' : (f.chasedCulprit ? '追截信使夺钱' : '未经')}`,
+        `小铃的刀：${f.returnedXiaolingBlade ? '归还胁差' : (f.keptXiaolingBlade ? '私留化魄' : '未结')}`,
+        `雨中的信：${f.deliveredLetter ? '送达石灯笼' : (f.burnedLetter ? '当场烧毁' : '未结')}`,
+        `刀铭归属：${f.gaveInscriptionToChiyo ? '交千代封印' : (f.keptInscription ? '自己留存' : '未决')}`,
+        `持有佩刀：${CONFIG.BLADE_CODEX.filter((c) => !!game.player.ownedBlades[c.id]).map((c) => c.name).join(' / ')}`
+      ];
     e.endingFlags.textContent = `【抉择记录】 ${flagSummary.join(' · ')}`;
     this.setScreen('ending');
   }

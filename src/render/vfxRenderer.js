@@ -86,15 +86,95 @@ export function drawStyledSlash(g, s) {
     return;
   }
 
-  // 3. 三刀各自独有的毛笔弯月刀光
-  // 外层深墨/水波/紫烟底影
+  // 3. 各刀各自独有的毛笔弯月刀光（严格遵循当前佩刀色系，绝不串出藏锋红）
+  // 外层深底影
   drawBrushCrescent(g, s.x, s.y, s.radius, s.angle, s.arc * 1.04, 17 * t, s.colorEdge, fade * 0.88);
   // 中层主刃光
   drawBrushCrescent(g, s.x, s.y, s.radius + 1, s.angle, s.arc * 0.96, 10.5 * t, s.colorPrimary, fade);
   // 内侧细锋芒高光
   drawBrushCrescent(g, s.x, s.y, s.radius + 3.5, s.angle + 0.08, s.arc * 0.72, 4.2 * t, s.colorGlow, fade * 0.95);
-  // 细丝飞白笔触（墨丝/浪花飞沫/月牙碎光）
-  drawBrushCrescent(g, s.x, s.y, s.radius + 7, s.angle - 0.12, s.arc * 0.65, 2.0 * t, 0xf2ece0, fade * 0.7);
+  // 细丝飞白笔触
+  drawBrushCrescent(g, s.x, s.y, s.radius + 7, s.angle - 0.12, s.arc * 0.65, 2.0 * t, s.colorGlow, fade * 0.65);
+}
+
+// 绘制烛龙 / 炎镜 熔岩火柱（预警火纹 -> 冲天炽焰柱）
+export function drawLavaPillarProjectile(g, pr, time) {
+  if (!pr.exploded) {
+    const prog = 1 - Math.max(0, pr.timer / Math.max(0.01, pr.maxTimer || 0.5));
+    const r = pr.radius || 22;
+    g.rect(pr.x - r, pr.y - 4, r * 2, 5).fill({ color: 0xf28238, alpha: 0.45 + prog * 0.5 });
+    g.rect(pr.x - r * 0.45, pr.y - 10 - prog * 18, r * 0.9, 10 + prog * 18).fill({ color: 0xffd175, alpha: 0.20 + prog * 0.35 });
+  } else {
+    const t = Math.max(0, pr.life / Math.max(0.01, pr.burstLife || 0.32));
+    const w = (pr.radius || 22) * (0.75 + 0.25 * t);
+    const h = 112 * Math.min(1, (1 - t) * 5 + 0.45);
+    const wob = Math.sin(time * 42 + pr.x) * 2.5;
+    g.rect(pr.x - w * 0.78 + wob, pr.y - h, w * 1.56, h).fill({ color: 0xb8321c, alpha: t * 0.78 });
+    g.rect(pr.x - w * 0.48 - wob * 0.6, pr.y - h * 0.96, w * 0.96, h * 0.96).fill({ color: 0xf28238, alpha: t * 0.94 });
+    g.rect(pr.x - w * 0.22, pr.y - h * 0.88, w * 0.44, h * 0.88).fill({ color: 0xffe8a6, alpha: t });
+    drawImpactStar(g, pr.x, pr.y - 8, 22 * t, 0xffd175, t);
+  }
+}
+
+// 绘制烛龙刀技【焚昼】滞留熔炉火环
+export function drawFireRingProjectile(g, pr, time) {
+  const t = Math.max(0, pr.life / Math.max(0.01, pr.maxLife || 3.5));
+  const fade = Math.min(1, t * 2.5);
+  const r = pr.radius || 64;
+  const pulse = 1 + Math.sin(time * 16) * 0.06;
+  g.ellipse(pr.x, pr.y - 3, r * pulse, 11).stroke({ width: 3.4, color: 0xf28238, alpha: fade * 0.85 });
+  g.ellipse(pr.x, pr.y - 4, r * 0.82 * pulse, 7.5).stroke({ width: 1.6, color: 0xffd175, alpha: fade * 0.92 });
+  for (let i = 0; i < 6; i++) {
+    const a = time * 3.8 + (i * Math.PI * 2) / 6;
+    const fx = pr.x + Math.cos(a) * r * 0.92;
+    const fy = pr.y - 5 + Math.sin(a) * 8;
+    const fh = 10 + Math.sin(time * 22 + i * 1.7) * 5;
+    g.poly([fx - 3.5, fy, fx, fy - fh, fx + 3.5, fy]).fill({ color: i % 2 === 0 ? 0xf28238 : 0xffd175, alpha: fade * 0.92 });
+  }
+}
+
+// 绘制白鹭冰羽 & 炎镜寒冰碎镜弹道
+export function drawFrostFeatherProjectile(g, pr) {
+  const ang = Math.atan2(pr.vy, pr.vx);
+  const len = pr.kind === 'frostShard' ? 14 : 18;
+  const cx = pr.x;
+  const cy = pr.y;
+  const dx = Math.cos(ang);
+  const dy = Math.sin(ang);
+  const nx = -dy;
+  const ny = dx;
+  const colOuter = pr.owner === 'enemy' ? 0x69b0e0 : 0x7bc2e6;
+  const colCore = pr.owner === 'enemy' ? 0xdaf4ff : 0xffffff;
+  g.poly([
+    cx + dx * len, cy + dy * len,
+    cx + nx * 4.2, cy + ny * 4.2,
+    cx - dx * len * 0.85, cy - dy * len * 0.85,
+    cx - nx * 4.2, cy - ny * 4.2
+  ]).fill({ color: colOuter, alpha: 0.92 });
+  g.poly([
+    cx + dx * (len - 3), cy + dy * (len - 3),
+    cx + nx * 2.0, cy + ny * 2.0,
+    cx - dx * len * 0.5, cy - dy * len * 0.5,
+    cx - nx * 2.0, cy - ny * 2.0
+  ]).fill({ color: colCore, alpha: 0.98 });
+}
+
+// 绘制白鹭刀技【雪落无声】寒霜冰镜陷阱
+export function drawFrostMirrorProjectile(g, pr, time) {
+  const pulse = 1 + Math.sin(time * 18) * 0.08;
+  const r = 18 * pulse;
+  g.poly([pr.x, pr.y - r * 1.35, pr.x + r * 0.72, pr.y, pr.x, pr.y + r * 1.35, pr.x - r * 0.72, pr.y])
+    .fill({ color: 0x7bc2e6, alpha: 0.42 })
+    .stroke({ width: 2.0, color: 0xffffff, alpha: 0.95 });
+  g.circle(pr.x, pr.y, r * 1.15).stroke({ width: 1.2, color: 0xc2ecff, alpha: 0.65 });
+}
+
+// 绘制蝉时雨【骤雨】全场扩散声波环
+export function drawSonicPulseProjectile(g, pr) {
+  const t = Math.max(0, pr.life / Math.max(0.01, pr.maxLife || 0.42));
+  const r = pr.curRadius || 30;
+  g.circle(pr.x, pr.y, r).stroke({ width: 3.2 * t + 1, color: 0xc6e89e, alpha: t * 0.92 });
+  g.circle(pr.x, pr.y, Math.max(4, r * 0.82)).stroke({ width: 1.6, color: 0xf4fce8, alpha: t * 0.8 });
 }
 
 // 绘制打击十字刀芒星光（轻/重/暴击/破盾命中时绽放）

@@ -99,14 +99,17 @@ export class AssetStore {
   }
 
   async loadAll() {
-    // 1. 加载全部 6 张外部 16-bit HD 视差背景与开篇 MV 关键帧
+    // 1. 加载全部 9 张外部 16-bit HD 视差背景（第一章 + MV + 第二章三境）
     const bgFiles = {
       title_eclipse: './assets/backgrounds/title_eclipse.jpg',
       mv_blade_hunt: './assets/backgrounds/mv_blade_hunt.jpg',
       bg_town: './assets/backgrounds/bg_town.jpg',
       bg_ridge: './assets/backgrounds/bg_ridge.jpg',
       bg_cave: './assets/backgrounds/bg_cave.jpg',
-      bg_boss: './assets/backgrounds/bg_boss.jpg'
+      bg_boss: './assets/backgrounds/bg_boss.jpg',
+      bg_moran_hermitage: './assets/backgrounds/bg_moran_hermitage.jpg',
+      bg_akaro_forge: './assets/backgrounds/bg_akaro_forge.jpg',
+      bg_shirasagi_ferry: './assets/backgrounds/bg_shirasagi_ferry.jpg'
     };
 
     await Promise.all(

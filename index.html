@@ -19,15 +19,16 @@
         <span class="seal" style="font-size: 28px; padding: 8px 11px;">蝕</span>
         <div>
           <div class="title-main">霜见刀谭</div>
-          <div class="title-sub">横版卷轴版 · 第一章《灰烬与雨》</div>
+          <div class="title-sub">横版卷轴版 · 第一章《灰烬与雨》 &amp; 第二章《百炉百鬼》</div>
           <div class="title-tagline">
-            蚀月之下，末代刀守“朔”带着一柄拒绝出鞘的刀，追索十道失落刀铭。收刀积势，拔刀决死。
+            蚀月之下，末代刀守“朔”带着一柄拒绝出鞘的刀，追索十二道失落刀铭。收刀积势，拔刀决死。
           </div>
         </div>
       </div>
 
       <div class="title-menu">
-        <button id="btn-title-start" class="jp-btn">拔刀入世</button>
+        <button id="btn-title-start" class="jp-btn">拔刀入世（第一章）</button>
+        <button id="btn-title-ch2" class="jp-btn" style="background:#b83227;color:#f2ece0;border-color:#f2ece0;">直入第二章《百炉百鬼》</button>
         <button id="btn-title-mv" class="jp-btn dark">赏析开篇 MV</button>
         <button id="btn-title-controls" class="jp-btn dark">操作指南</button>
         <button id="btn-title-fullscreen" class="jp-btn dark">全屏切换 (F11)</button>
@@ -35,7 +36,7 @@
       </div>
 
       <div class="title-foot">
-        A/D 疾跑急刹 · W/空格 跳跃 · W+J 上斩(伪二段跳) · J 四段连斩/拔刀斩 · U 收刀/攒墨 · M 霜见舆图与十二刀谱 · N 静音
+        A/D 疾跑急刹 · W/空格 跳跃 · W+J 上斩(伪二段跳) · J 四段连斩/拔刀斩 · U 收刀/攒墨 · 1-0 / Q 切换十把名刀 · M 舆图驿传与十二刀谱
       </div>
 
       <div id="title-controls-modal" class="washi-box">
@@ -52,8 +53,8 @@
           <span class="ctrl-key">K</span><span>重斩（0.5s 前摇，24 伤，正面击碎铁伞僧盾牌）</span>
           <span class="ctrl-key">L</span><span>翻滚闪避（受击前 0.18s 触发“刹那”子弹时间并刷新上斩）</span>
           <span class="ctrl-key">I</span><span>释放当前佩刀专属刀技</span>
-          <span class="ctrl-key">1 – 5</span><span>切换已解锁佩刀（藏锋 / 断水 / 夜刃 / 墨染 / 樱花斩）</span>
-          <span class="ctrl-key">M</span><span><b>霜见国全境舆图 & 十二名刀录</b>（查看未解锁区域与全部 12 把名刀）</span>
+          <span class="ctrl-key">1–0 / Q</span><span>切换已解锁十把名刀（1藏锋 2断水 3夜刃 4烛龙 5白鹭 6蝉时雨 7无垢 8饿鬼 9墨染 0樱花斩；Q 轮换）</span>
+          <span class="ctrl-key">M</span><span><b>霜见国全境舆图 &amp; 十二名刀录</b>（支持已开放区域一键驿传前往）</span>
           <span class="ctrl-key">E / R</span><span>E 交互对话/神社/拾取 · R 喝金疮药（+40 HP）</span>
           <span class="ctrl-key">Esc / N</span><span>暂停与画面设置 · N 静音 · F11 全屏</span>
         </div>
@@ -117,13 +118,7 @@
             <span id="hud-stance" class="stance-tag">拔刀</span>
           </div>
           <div class="hud-blade-row">
-            <div class="blade-slots">
-              <span id="slot-cangfeng" class="blade-chip owned active cangfeng">1 藏锋</span>
-              <span id="slot-dansui" class="blade-chip">2 断水</span>
-              <span id="slot-yoruha" class="blade-chip">3 夜刃</span>
-              <span id="slot-moran" class="blade-chip moran extra-slot" style="display:none;">4 墨染</span>
-              <span id="slot-sakura" class="blade-chip sakura extra-slot" style="display:none;">5 樱花斩</span>
-            </div>
+            <div id="hud-blade-slots" class="blade-slots" style="flex-wrap:wrap;max-width:320px;"></div>
             <span id="hud-med" class="hud-med">药[R] 2/3</span>
           </div>
           <div class="hud-art-cd">
@@ -149,7 +144,7 @@
       <div class="hud-bottom-stack">
         <div id="hud-toast"></div>
         <div id="hud-keystrip" class="hud-keystrip">
-          [A/D] 疾跑急刹 · [W/空格] 跳跃 · [W+J] 上斩(伪二段跳) · [J] 四段连斩/拔刀斩 · [U] 收刀/攒墨 · [K] 重斩 · [L] 刹那 · [I] 刀技 · [M] 舆图/十二刀谱
+          [A/D] 疾跑 · [W/空格] 跳跃 · [W+J] 上斩 · [J] 四段斩/拔刀斩 · [U] 收刀 · [K] 重斩 · [L] 刹那 · [I] 刀技 · [Q/1-0] 换刀 · [M] 舆图驿传
         </div>
       </div>
     </div>
@@ -159,7 +154,7 @@
       <div class="boss-bar-head">
         <span style="display:flex;align-items:center;gap:10px;">
           <span id="boss-phase-seal" class="seal">壹</span>
-          <b>灰烬奉行 · 十文字</b>
+          <b id="boss-name">灰烬奉行 · 十文字</b>
         </span>
         <span id="boss-hp-text" style="font-family:Consolas,monospace;color:var(--washi-bone);">300 / 300</span>
       </div>
@@ -225,7 +220,7 @@
             <span class="seal">舆</span>
             <div>
               <div class="map-title">霜见国 · 全境舆图</div>
-              <div class="map-subtitle">含第一章已开放区域与第二、三章未解锁迷雾地域</div>
+              <div class="map-subtitle">含第一章 &amp; 第二章已开放可驿传区域与第三章未解锁迷雾地域</div>
             </div>
           </div>
           <div class="map-tabs">
@@ -280,8 +275,8 @@
             K：重斩（破铁伞僧正面盾）<br/>
             L：翻滚闪避 / 完美闪避“刹那”<br/>
             I：当前佩刀专属刀技<br/>
-            1 – 5：藏锋 / 断水 / 夜刃 / 墨染 / 樱花斩<br/>
-            M：开启霜见全境舆图 &amp; 十二刀谱<br/>
+            1 – 0 / Q：切换全部已解锁名刀<br/>
+            M：开启霜见全境舆图（支持驿传） &amp; 十二刀谱<br/>
             E：交互 · R：喝伤药 (+40 HP)<br/>
             N：静音 · Esc：暂停 · F11：全屏
           </div>
@@ -303,14 +298,15 @@
         <div class="ending-head">
           <span id="ending-seal" class="seal" style="font-size:34px;padding:10px 14px;">藏</span>
           <div>
-            <div class="ending-title">第一章 · 完</div>
+            <div id="ending-title" class="ending-title">第一章 · 完</div>
             <div id="ending-sub" class="ending-sub"></div>
           </div>
         </div>
         <div id="ending-body" class="ending-body"></div>
         <div id="ending-stats" class="ending-stats"></div>
         <div id="ending-flags" class="ending-flags"></div>
-        <div style="text-align:right;">
+        <div style="display:flex;justify-content:flex-end;gap:12px;">
+          <button id="btn-ending-ch2" class="jp-btn" style="background:#b83227;color:#f2ece0;border-color:#f2ece0;">踏入第二章 · 百炉百鬼</button>
           <button id="btn-ending-restart" class="jp-btn">再入霜见（重新开始）</button>
         </div>
       </div>

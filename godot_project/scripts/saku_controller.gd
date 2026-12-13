@@ -40,10 +40,12 @@ const CLIP_ROWS := {
 }
 
 var sprite: Sprite2D
+var smear_sprite: Sprite2D
 var glint_sprite: Sprite2D
 var fx_layer: Node2D
 var facing := 1
 var blade_id := "cangfeng"
+var _q_was_down := false
 var sheathed := false
 var fengyi := 0
 var fengyi_prog := 0.0
@@ -69,6 +71,14 @@ func _ready() -> void:
 	sprite.vframes = 22
 	sprite.position = Vector2(0, -26)
 	add_child(sprite)
+
+	# 独立中性灰阶刀光遮罩层：按当前佩刀 smear_color 动态染色，彻底修复全刀红白藏锋色问题！
+	smear_sprite = Sprite2D.new()
+	smear_sprite.texture = BladeData.load_tex("res://assets/sprites/saku_smear_sheet.png")
+	smear_sprite.hframes = 11
+	smear_sprite.vframes = 22
+	smear_sprite.position = Vector2(0, -26)
+	add_child(smear_sprite)
 
 	glint_sprite = Sprite2D.new()
 	glint_sprite.texture = BladeData.load_tex("res://assets/vfx/vfx_sheathe_glint.png")
@@ -108,12 +118,23 @@ func _physics_process(delta: float) -> void:
 	_emit_hud()
 
 func _handle_blade_switch() -> void:
-	var keys := {KEY_1: "cangfeng", KEY_2: "dansui", KEY_3: "yoruha", KEY_4: "moran", KEY_5: "sakura"}
+	var keys := {
+		KEY_1: "cangfeng", KEY_2: "dansui", KEY_3: "yoruha", KEY_4: "zhulong", KEY_5: "bailu",
+		KEY_6: "chanshiyu", KEY_7: "wugou", KEY_8: "egui", KEY_9: "moran", KEY_0: "sakura"
+	}
 	for k in keys:
 		if Input.is_physical_key_pressed(k) and blade_id != keys[k]:
 			blade_id = keys[k]
 			combo_step = 0
 			emit_signal("blade_voice_requested", blade_id, BladeData.BLADES[blade_id].get("voice_sheathe", ""))
+			return
+	var q_down := Input.is_physical_key_pressed(KEY_Q)
+	if q_down and not _q_was_down:
+		var idx := BladeData.BLADE_ORDER.find(blade_id)
+		blade_id = BladeData.BLADE_ORDER[(idx + 1) % BladeData.BLADE_ORDER.size()]
+		combo_step = 0
+		emit_signal("blade_voice_requested", blade_id, BladeData.BLADES[blade_id].get("voice_sheathe", ""))
+	_q_was_down = q_down
 
 func _update_sheathe_charge(delta: float) -> void:
 	if not sheathed or fengyi >= 3:
@@ -192,6 +213,7 @@ func _perform_light_attack() -> void:
 	attack_cd = (dur + float(b.get("combo_end_cd", 0.42))) if step == 3 else maxf(0.08, dur * 0.52)
 	velocity.x = facing * [92.0, 108.0, 134.0, 210.0][step]
 
+	var tint: Color = b.get("smear_color", Color.WHITE)
 	if blade_id == "moran":
 		# 墨染普攻留存原地无伤害墨痕
 		_add_ink_cut(global_position + Vector2(-12 * facing, -20), global_position + Vector2(44 * facing, -12), 0.0, 0.85)
@@ -201,7 +223,8 @@ func _perform_light_attack() -> void:
 		if step >= 2:
 			_spawn_pixel_vfx("res://assets/vfx/vfx_sakura_vortex.png", global_position + Vector2(24 * facing, -18), 0.30, 0.85, 11.0 * facing)
 	else:
-		_spawn_pixel_vfx(b.get("vfx", "res://assets/vfx/vfx_cangfeng_slash.png"), global_position + Vector2(22 * facing, -18), 0.22, 0.85)
+		var use_tint := Color.WHITE if blade_id in ["cangfeng", "dansui", "yoruha"] else tint
+		_spawn_pixel_vfx(b.get("vfx", "res://assets/vfx/vfx_cangfeng_slash.png"), global_position + Vector2(22 * facing, -18), 0.22, 0.85, 0.0, use_tint)
 
 func _perform_uppercut() -> void:
 	uppercut_ready = false
@@ -271,7 +294,8 @@ func _perform_draw_slash() -> void:
 		state_timer = 0.30
 		state_max = 0.30
 		var b: Dictionary = BladeData.BLADES[blade_id]
-		_spawn_pixel_vfx(b.get("vfx", "res://assets/vfx/vfx_cangfeng_slash.png"), global_position + Vector2(26 * facing, -20), 0.34, 1.25)
+		var use_tint: Color = Color.WHITE if blade_id in ["cangfeng", "dansui", "yoruha"] else b.get("smear_color", Color.WHITE)
+		_spawn_pixel_vfx(b.get("vfx", "res://assets/vfx/vfx_cangfeng_slash.png"), global_position + Vector2(26 * facing, -20), 0.34, 1.25, 0.0, use_tint)
 
 func _step_sakura_dash(delta: float) -> void:
 	if sakura_seg_t >= 1.0:
@@ -305,13 +329,14 @@ func _update_ink_cuts(delta: float) -> void:
 	if fx_layer:
 		fx_layer.queue_redraw()
 
-func _spawn_pixel_vfx(tex_path: String, pos: Vector2, dur: float, sc: float = 1.0, spin: float = 0.0) -> void:
+func _spawn_pixel_vfx(tex_path: String, pos: Vector2, dur: float, sc: float = 1.0, spin: float = 0.0, tint: Color = Color.WHITE) -> void:
 	if not fx_layer:
 		return
 	var sp := Sprite2D.new()
 	sp.texture = BladeData.load_tex(tex_path)
 	sp.global_position = pos
 	sp.scale = Vector2(facing * sc, sc)
+	sp.modulate = tint
 	fx_layer.add_child(sp)
 	var tw := create_tween()
 	tw.set_parallel(true)
@@ -353,14 +378,24 @@ func _sync_sprite_frame() -> void:
 	sprite.frame = row * 11 + col
 	sprite.flip_h = facing < 0
 
+	var b: Dictionary = BladeData.BLADES[blade_id]
+	smear_sprite.frame = sprite.frame
+	smear_sprite.flip_h = sprite.flip_h
+	smear_sprite.visible = not (blade_id == "moran" and state == "uppercut")
+	smear_sprite.modulate = b.get("smear_color", Color.WHITE)
+
 func _sync_sheathe_glint() -> void:
 	glint_sprite.visible = sheathed
 	if sheathed:
+		var b: Dictionary = BladeData.BLADES[blade_id]
 		glint_sprite.position = Vector2(facing * 2, -13)
 		var pulse := 0.55 + 0.45 * sin(anim_time * (11.0 if fengyi >= 3 else 6.5))
 		var sc := (0.72 + pulse * 0.24) if fengyi >= 3 else (0.48 + fengyi * 0.1 + pulse * 0.12)
 		glint_sprite.scale = Vector2(sc, sc)
-		glint_sprite.modulate.a = 0.92 if fengyi >= 3 else (0.45 + pulse * 0.35)
+		var col: Color = b.get("smear_color", Color.WHITE)
+		if blade_id == "moran":
+			col = Color("#f2ece0")
+		glint_sprite.modulate = Color(col.r, col.g, col.b, 0.92 if fengyi >= 3 else (0.45 + pulse * 0.35))
 
 func _emit_hud() -> void:
 	emit_signal("hud_changed", {

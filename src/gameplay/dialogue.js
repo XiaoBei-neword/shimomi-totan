@@ -135,6 +135,120 @@ export class DialogueSystem {
     if (id === 'npc_xiaoling') return this.talkXiaoling(game);
     if (id === 'npc_tokuro') return this.talkTokuro(game);
     if (id === 'event_apprentice') return this.eventApprentice(game);
+    if (id === 'npc_painter') return this.talkPainter(game);
+    if (id === 'npc_elder') return this.talkElder(game);
+    if (id === 'npc_ferryman') return this.talkFerryman(game);
+  }
+
+  // ================= 第二章 NPC：墨童 / 火取炉翁 / 渡船老翁 =================
+  talkPainter(game) {
+    const f = game.flags;
+    if (!f.metPainter) {
+      f.metPainter = true;
+      this.start([
+        {
+          speaker: '墨童', role: '墨染旧庵守卷人', seal: '墨', portrait: 'saku',
+          text: '来者可是柊町出来的末代刀守？\n昨夜锈钟响过之后，山北的墨池就开始自己翻涌。师父临终前把第十一铭【墨染】封在东边残卷石台上，说要等一个不靠蛮力砍人的武士。'
+        },
+        {
+          speaker: '墨童', role: '墨染旧庵守卷人', seal: '墨', portrait: 'saku',
+          text: '往东穿过旧庵便是【赤炭炉城】，再往东则是【白鹭渡寒湖】。百鬼刀会的炉魁【炎镜】已经劫走了火取古窑半数刀铭。\n对了——头顶竹架高台藏着一枚前人遗留的【刀魄】，用 W+J 上斩突进即可跃上去取。'
+        }
+      ]);
+      return;
+    }
+    this.start([{
+      speaker: '墨童', role: '墨染旧庵守卷人', seal: '墨', portrait: 'saku',
+      text: game.player.ownedBlades.moran
+        ? '【墨染】已经认你为主了。按 U 键研墨比寻常名刀快得多，出刀零震动，正是以静制躁的利器。继续向东前往【赤炭炉城】寻火取炉翁吧。'
+        : '东侧高石台上便是第十一铭【墨染】，跃上去按 E 即可听刀取刃。'
+    }]);
+  }
+
+  talkElder(game) {
+    const f = game.flags;
+    const ch1Echo = f.endingChoice === 'duan'
+      ? '听说你在锈钟堂斩碎了无锋雏形。痛快！刀本不该沦为幕府抹杀记忆的工具。'
+      : (f.endingChoice === 'ye'
+        ? '你身上缠着无锋雏形的寒气……年轻人，别真把自己活成了第二个十文字。'
+        : '听说你将十文字押回柊町受审，没有让血债一笔勾销。火取一门敬重肯背负记忆的刀守。');
+
+    if (!f.elderChoiceResolved) {
+      this.start([
+        {
+          speaker: '火取炉翁', role: '赤炭炉城祖窑长老', seal: '炉', portrait: 'chiyo',
+          text: `千代的徒弟带信到了。${ch1Echo}\n可惜来迟了一步——百鬼刀会的首席炉魁【炎镜】昨夜率兵突袭外窑，抢走了半炉妖铁，还把祖刃【烛龙】困在高窑之上！`
+        },
+        {
+          speaker: '火取炉翁', role: '赤炭炉城祖窑长老', seal: '炉', portrait: 'chiyo',
+          text: '外窑现在还有一口将熄的祖火炉心，东边暗桩也堆着百鬼抢来的妖铁银袋。老朽腿脚不便，年轻人，你打算先替火取一门怎么做？'
+        }
+      ], [
+        {
+          label: '1. 【护炉火】先稳住祖窑火脉（名望 +10，烛龙锻造减 20 铜钱）',
+          action: (g) => {
+            g.flags.elderChoiceResolved = true;
+            g.flags.protectedHearth = true;
+            g.addFame(10);
+            this.start([{
+              speaker: '火取炉翁', role: '赤炭炉城祖窑长老', seal: '炉', portrait: 'chiyo',
+              text: '好！有你守住风箱，祖火就不会绝！\n往东击溃守在炉下的【炉守重甲】，跃上高窑石台恭请祖刃【烛龙】吧——它专克铁盾与炎镜！若需补药锻刀，老朽随时为你开炉。'
+            }], null, () => {
+              g.showToast('护住祖窑火脉：名望 +10，烛龙锻造优惠 -20 铜钱！', 3.2);
+            });
+          }
+        },
+        {
+          label: '2. 【夺妖铁】趁乱抄走百鬼运铁钱囊（铜钱 +50、刀魄 +1、名望 -10）',
+          action: (g) => {
+            g.flags.elderChoiceResolved = true;
+            g.flags.seizedDemonIron = true;
+            g.addCopper(50);
+            g.addSoul(1);
+            g.addFame(-10);
+            this.start([{
+              speaker: '火取炉翁', role: '赤炭炉城祖窑长老', seal: '炉', portrait: 'chiyo',
+              text: '……你竟先去抢妖铁？外窑凉了半截，老朽也没力气拦你。\n东面暗桩锁着百鬼诅刃【饿鬼】，你这股狠劲倒是很合它胃口。炉铺仍开着，铜钱够了便来锻吧。'
+            }], null, () => {
+              g.showToast('强夺百鬼妖铁：铜钱 +50、刀魄 +1、名望 -10。', 3.2);
+            });
+          }
+        }
+      ]);
+      return;
+    }
+
+    this.start([{
+      speaker: '火取炉翁', role: '赤炭炉城祖窑长老', seal: '炉', portrait: 'chiyo',
+      text: '炉魁【炎镜】正盘踞在最东方的【白鹭渡寒湖】红鸟居后。他一手赤焰、一手寒镜，极难对付——先在城中取【烛龙】或【饿鬼】，再去白鹭渡寻齐【白鹭 / 蝉时雨 / 无垢】，胜算便大得多。'
+    }], [
+      { label: '1. 打开火取祖炉锻铺（购药 / 锻造全部佩刀 / 卖素材 / 打听情报）', action: (g) => g.ui.openShop(g) },
+      { label: '2. 告辞，继续前行', action: () => {} }
+    ]);
+  }
+
+  talkFerryman(game) {
+    const f = game.flags;
+    if (!f.metFerryman) {
+      f.metFerryman = true;
+      this.start([
+        {
+          speaker: '渡船老翁', role: '白鹭寒湖守渡人', seal: '渡', portrait: 'tokuro',
+          text: '蚀月再临，寒湖结冰，船已经六十年没开过了。\n当年柊一刀斋与十文字在这片湖心立誓之时，我就在岸边摇橹。可誓言比冰薄，一踩就裂。'
+        },
+        {
+          speaker: '渡船老翁', role: '白鹭寒湖守渡人', seal: '渡', portrait: 'tokuro',
+          text: '前面寒汀石台供着【白鹭】，东边枯禅钟楼挂着【蝉时雨】，雾镜台沉着【无垢】——三刃皆能克制湖心红鸟居后的【百鬼炉魁 · 炎镜】。\n尤其是【无垢】的刀技“明镜”，连炎镜的不可挡红刺都能原样弹碎！去吧，别让寒湖再被炉灰填满。'
+        }
+      ]);
+      return;
+    }
+    this.start([{
+      speaker: '渡船老翁', role: '白鹭寒湖守渡人', seal: '渡', portrait: 'tokuro',
+      text: f.bossEnkyoDefeated
+        ? '寒湖的风终于清静了。待到第三章樱月升起，我再替你摇最后一趟船。'
+        : '湖心红鸟居前还有一座小祠可随时休整。备好【白鹭 / 蝉时雨 / 无垢】，再踏入鸟居与炎镜决战吧。'
+    }]);
   }
 
   talkChiyo(game) {
@@ -604,6 +718,148 @@ export class DialogueSystem {
 
     if (it.kind === 'bossAftermath') {
       this.startBossEndingChoice(game);
+      return;
+    }
+
+    // ================= 第二章交互点与名刀解锁 =================
+    if (it.kind === 'hiddenSoulCh2') {
+      if (f.gotHiddenSoulCh2) {
+        this.start([{ speaker: '悬空画架', role: '墨染旧庵', seal: '魄', portrait: 'saku', text: '竹台上的残卷已空，只余松烟墨香。' }]);
+        return;
+      }
+      f.gotHiddenSoulCh2 = true;
+      game.addSoul(1);
+      game.audio.playWindChime();
+      this.start([{
+        speaker: '听刀 · 墨池残卷', role: '拾得刀魄', seal: '魄', portrait: 'saku',
+        text: '你在旧画架的砚台旁拾得一枚漆黑如玉的【刀魄 ×1】。\n墨香深处传来低语：“无声之刃，斩尽喧嚣。”'
+      }], null, (g) => g.showToast('获得第二章隐匿【刀魄 ×1】！', 3.0));
+      return;
+    }
+
+    if (it.kind === 'moranAltar') {
+      if (game.player.ownedBlades.moran) {
+        this.start([{ speaker: '残卷墨池刀台', role: '第十一铭 · 墨染', seal: '墨', portrait: 'blade_moran', text: '黑池如镜，【墨染】已随你入世。' }]);
+        return;
+      }
+      game.player.ownedBlades.moran = true;
+      game.combat.switchBlade(game, 'moran');
+      game.audio.playMoranKill(3);
+      this.start([
+        {
+          speaker: '墨染（刀语）', role: '新得名刀 · 水墨丝带（零屏震）', seal: '墨', portrait: 'blade_moran',
+          text: '“研墨莫急，留白处自有锋芒。\n按 U 键蓄墨最快，出刀零震动；W+J 化作笔直墨线，拔刀十道直墨瞬息落卷。”'
+        }
+      ], null, (g) => {
+        this.triggerBladeVoice(g, 'sheathe', 'moran');
+        g.showToast('剧情解锁第十一铭【墨染】（按 9 或 Q 切换）！', 4.0);
+      });
+      return;
+    }
+
+    if (it.kind === 'zhulongAltar') {
+      if (game.player.ownedBlades.zhulong) {
+        this.start([{ speaker: '祖窑熔火台', role: '第四铭 · 烛龙', seal: '烛', portrait: 'blade_zhulong', text: '炉膛余烬犹温，【烛龙】已在你腰间低鸣。' }]);
+        return;
+      }
+      game.player.ownedBlades.zhulong = true;
+      game.combat.switchBlade(game, 'zhulong');
+      game.audio.playBossPhase();
+      this.start([
+        {
+          speaker: '烛龙（刀语）', role: '新得名刀 · 火焰 / 蓄力破甲', seal: '烛', portrait: 'blade_zhulong',
+          text: '“炉炭未冷，留一口真火在鞘中。\n拔刀裂地起三柱熔岩，刀技【焚昼】化火环融盾——这便是火取一门最后的骨气！”'
+        }
+      ], null, (g) => {
+        this.triggerBladeVoice(g, 'sheathe', 'zhulong');
+        g.showToast('获得第四铭【烛龙】（按 4 或 Q 切换）：熔岩破盾 + 灼烧引爆！', 4.2);
+      });
+      return;
+    }
+
+    if (it.kind === 'eguiAltar') {
+      if (game.player.ownedBlades.egui) {
+        this.start([{ speaker: '百鬼暗桩血匣', role: '第八铭 · 饿鬼', seal: '饿', portrait: 'blade_egui', text: '铁链已断，血匣空荡荡的，只剩铁锈味。' }]);
+        return;
+      }
+      this.start([
+        {
+          speaker: '饿鬼（刀语）', role: '百鬼诅刃 · 以伤换血', seal: '饿', portrait: 'blade_egui',
+          text: '“嘿嘿……终于有活人摸到暗桩来了！把我从铁链里放出来吧——\n只要一点血，我替你把前面那些铁壳子连魂带铭嚼得干干净净！”'
+        }
+      ], [
+        {
+          label: '1. 滴血立契，收服【饿鬼】（解锁饿鬼，命中吸血 + 吞铭斩杀回血）',
+          action: (g) => {
+            g.player.ownedBlades.egui = true;
+            g.flags.gotEgui = true;
+            g.combat.switchBlade(g, 'egui');
+            g.audio.playBossPhase();
+            this.triggerBladeVoice(g, 'sheathe', 'egui');
+            g.showToast('获得第八铭【饿鬼】（按 8 或 Q 切换）：命中吸血 + 血祭狂斩！', 4.2);
+          }
+        },
+        { label: '2. 暂不触碰诅刃', action: () => {} }
+      ]);
+      return;
+    }
+
+    if (it.kind === 'bailuAltar') {
+      if (game.player.ownedBlades.bailu) {
+        this.start([{ speaker: '寒汀冰石台', role: '第五铭 · 白鹭', seal: '鹭', portrait: 'blade_bailu', text: '冰面映出半轮白月，【白鹭】已在你手。' }]);
+        return;
+      }
+      game.player.ownedBlades.bailu = true;
+      game.combat.switchBlade(game, 'bailu');
+      game.audio.playWindChime();
+      this.start([{
+        speaker: '白鹭（刀语）', role: '新得名刀 · 寒霜 / 中距牵制', seal: '鹭', portrait: 'blade_bailu',
+        text: '“孤鹭立寒汀，雪落原无声。\n拔刀化三道冰羽封敌，刀技【雪落无声】后撤凝霜镜——切莫与躁火硬拼。”'
+      }], null, (g) => {
+        this.triggerBladeVoice(g, 'sheathe', 'bailu');
+        g.showToast('获得第五铭【白鹭】（按 5 或 Q 切换）：冰羽冻结 + 霜镜冰爆！', 4.2);
+      });
+      return;
+    }
+
+    if (it.kind === 'chanshiyuAltar') {
+      if (game.player.ownedBlades.chanshiyu) {
+        this.start([{ speaker: '枯禅风铃台', role: '第六铭 · 蝉时雨', seal: '蝉', portrait: 'blade_chanshiyu', text: '铜铃随寒风轻颤，余响不绝。' }]);
+        return;
+      }
+      game.player.ownedBlades.chanshiyu = true;
+      game.combat.switchBlade(game, 'chanshiyu');
+      game.audio.playWindChime();
+      this.start([{
+        speaker: '蝉时雨（刀语）', role: '新得名刀 · 音律 / 高频连段', seal: '蝉', portrait: 'blade_chanshiyu',
+        text: '“夏蝉嘶止时，骤雨便落在檐下。\n出刀极快，四连必生余响回气；刀技【骤雨】一响便能震碎全场箭矢与寒冰！”'
+      }], null, (g) => {
+        this.triggerBladeVoice(g, 'sheathe', 'chanshiyu');
+        g.showToast('获得第六铭【蝉时雨】（按 6 或 Q 切换）：极速连斩 + 骤雨清弹！', 4.2);
+      });
+      return;
+    }
+
+    if (it.kind === 'wugouAltar') {
+      if (game.player.ownedBlades.wugou) {
+        this.start([{ speaker: '雾镜净石台', role: '第七铭 · 无垢', seal: '镜', portrait: 'blade_wugou', text: '古镜澄澈无尘，映出你沉静的眉眼。' }]);
+        return;
+      }
+      game.player.ownedBlades.wugou = true;
+      game.combat.switchBlade(game, 'wugou');
+      game.audio.playWindChime();
+      this.start([{
+        speaker: '无垢（刀语）', role: '新得名刀 · 镜面 / 绝对弹反', seal: '镜', portrait: 'blade_wugou',
+        text: '“镜面无尘，方能照见来锋。\n拔刀斩双倍奉还飞行弹道；刀技【明镜】连不可挡红刺亦能弹碎并令强敌失衡！”'
+      }], null, (g) => {
+        this.triggerBladeVoice(g, 'sheathe', 'wugou');
+        g.showToast('获得第七铭【无垢】（按 7 或 Q 切换）：绝对镜反 + 弹道奉还！', 4.2);
+      });
+      return;
+    }
+
+    if (it.kind === 'enkyoAftermath') {
+      this.startEnkyoEndingChoice(game);
     }
   }
 
@@ -718,8 +974,103 @@ export class DialogueSystem {
     else habitLine = `【刀之记忆】你以连绵锋芒劈开灰烬与雨幕。${favName}记住了你毫不退缩的步履。`;
 
     if (echoLines.length > 0) parts.push(`\n${echoLines.join('\n')}`);
-    parts.push(`\n${habitLine}\n\n——《霜见刀谭》第一章【灰烬与雨】完。第二章《百炉百鬼》与其余七刀刀谱见 DESIGN.md。`);
+    parts.push(`\n${habitLine}\n\n——《霜见刀谭》第一章【灰烬与雨】完。点击下方按钮可立即携全部佩刀与抉择踏入第二章《百炉百鬼》！`);
 
-    return { seal: res.seal, sub: res.sub, body: parts.join('\n'), favBladeName: favName };
+    return { title: '第一章 · 完', seal: res.seal, sub: res.sub, body: parts.join('\n'), favBladeName: favName, isChapterTwo: false };
+  }
+
+  // ================= 第二章 Boss：百鬼炉魁 · 炎镜 开场与终局抉择 =================
+  startEnkyoIntro(game) {
+    game.flags.enkyoIntroSeen = true;
+    this.start([
+      {
+        speaker: '百鬼炉魁 · 炎镜', role: '百鬼刀会首席铸师', seal: '炎', portrait: 'tenmonji',
+        text: '踏过赤炭炉城、还集齐了寒湖诸刃……你就是掀翻了锈钟堂的末代刀守“朔”？\n好极了！十文字那蠢货想用“无锋”捂住所有刀的嘴，真是暴殄天物。'
+      },
+      {
+        speaker: '百鬼炉魁 · 炎镜', role: '百鬼刀会首席铸师', seal: '炎', portrait: 'tenmonji',
+        text: '刀生来就是要择主、要烧灼、要映出人心最滚烫的贪念！\n左手寒镜映雪，右手祖焰焚炉——拔出你新得的名刀，让我听听它们在你手里够不够响！'
+      }
+    ], null, (g) => {
+      g.beginEnkyoBossFight();
+    });
+  }
+
+  startEnkyoEndingChoice(game) {
+    const pagesArr = [
+      {
+        speaker: '百鬼炉魁 · 炎镜', role: '双刃碎裂，跪伏冰湖', seal: '炎', portrait: 'tenmonji',
+        text: '哈……咳咳……连冰火双镜都挡不住你的居合。\n可笑啊……我窃火取祖焰铸镜，不过是想在无锋落下前，先替天下妖刀争一条活路。'
+      },
+      {
+        speaker: '百鬼炉魁 · 炎镜', role: '双刃碎裂，跪伏冰湖', seal: '炎', portrait: 'tenmonji',
+        text: '我怀里这枚【炎镜炉心】连着北方月见天守的无锋总炉。如今十道刀铭你已得其八，这团火该怎么烧，轮到你说了算——'
+      }
+    ];
+    if (game.player.ownedBlades.zhulong) {
+      pagesArr.push({
+        speaker: '烛龙（刀语）', role: '火取祖刃', seal: '烛', portrait: 'blade_zhulong',
+        text: '“把祖火还给火取古窑吧。炉火是用来替人记名的，不是拿来烧城的。”'
+      });
+    }
+    if (game.player.ownedBlades.egui) {
+      pagesArr.push({
+        speaker: '饿鬼（刀语）', role: '百鬼诅刃', seal: '饿', portrait: 'blade_egui',
+        text: '“吞下去！吞了这枚炉心，百鬼刀会八百妖刀全听你号令，连幕府天守也挡不住你！”'
+      });
+    }
+    pagesArr.push({
+      speaker: '白鹭寒湖 · 第二章终局抉择', role: '决定百炉与百鬼的归宿', seal: '决', portrait: 'saku',
+      text: '冰湖上的红鸟居在蚀月下泛着微光。赤炭祖火与百鬼妖焰在你掌心交缠——'
+    });
+
+    this.start(pagesArr, [
+      { label: '1. 【守炉 · 护铭】将炎镜炉心交还火取炉翁，重燃护铭祖炉', action: (g) => g.finishChapterTwo('shoulu') },
+      { label: '2. 【焚誓 · 破执】以寒湖冰水彻底浇熄炉心，断绝幕府与百鬼两派之争', action: (g) => g.finishChapterTwo('fenshi') },
+      { label: '3. 【吞火 · 鬼主】纳炎镜炉心入刃，执掌百鬼刀会直逼月见天守', action: (g) => g.finishChapterTwo('tunhuo') }
+    ]);
+  }
+
+  buildChapterTwoEndingData(game, choice) {
+    const f = game.flags;
+    const t = game.telemetry;
+
+    const mainMap = {
+      shoulu: {
+        seal: '炉',
+        sub: '第二章收束 · 守炉路线 ·《赤炭重明》',
+        lead: '你敛起刀锋，将尚存余温的炎镜炉心带回赤炭炉城交还火取炉翁。\n那一夜，熄灭半截的祖窑重新升起暖红炉烟，千代与炉翁合力替八柄苏醒的名刀擦去妖气。\n纵然北方月见天守的无锋总炉仍在运转，霜见国终究还留着一处肯为凡人铸铭的火光。'
+      },
+      fenshi: {
+        seal: '寒',
+        sub: '第二章收束 · 焚誓路线 ·《冰湖熄焰》',
+        lead: '你反手将炎镜炉心沉入白鹭寒湖裂冰之下，白雾蒸腾遮蔽了整轮蚀月。\n炎镜怔怔望着归于死寂的湖面，喃喃道：“……既无无锋，亦无百鬼，你究竟要带这些刀去哪儿？”\n你没有回头。第三章樱月古丘的风已起，剩下的两柄刀，将由你亲手画上句点。'
+      },
+      tunhuo: {
+        seal: '鬼',
+        sub: '第二章收束 · 吞火路线 ·《百鬼共主》',
+        lead: '炽烈炉火顺着刀柄涌入血脉，寒湖冰面霎时裂开百道赤纹。\n隐藏在暗雾中的百鬼刀会众刃齐齐出鞘低伏，奉你为新的炉魁。\n北境月见天守的钟声已隐约可闻——这一回，你将带着十刀与妖焰，亲手撕碎幕府的蚀月长夜。'
+      }
+    };
+
+    const res = mainMap[choice] || mainMap.shoulu;
+    const parts = [res.lead];
+    const echoLines = [];
+    if (f.protectedHearth) echoLines.push('• 赤炭古窑因你护住火脉而屹立不倒，火取一门的铁匠们正在为你锻打北上天守的利器。');
+    else if (f.seizedDemonIron) echoLines.push('• 炉城残烟久久未散，炉翁独自守着半冷的祖窑，叹息乱世中连刀守也难辞铁血。');
+    if (game.player.ownedBlades.moran) echoLines.push('• 第十一铭【墨染】静静垂于腰侧，墨童在旧庵替你绘下了白鹭湖决战的长卷。');
+    if (game.player.ownedBlades.wugou) echoLines.push('• 寒湖渡船老翁目送你带走【白鹭】与【无垢】，轻轻解开了尘封六十年的缆绳。');
+    if (game.player.ownedBlades.egui) echoLines.push('• 诅刃【饿鬼】舔舐着炎镜残留的余火，期待着终章月见天守的盛宴。');
+
+    let favBlade = 'cangfeng';
+    let maxDmg = -1;
+    for (const bid in t.bladeDamage) {
+      if (t.bladeDamage[bid] > maxDmg) { maxDmg = t.bladeDamage[bid]; favBlade = bid; }
+    }
+    const favName = CONFIG.BLADES[favBlade]?.name || '藏锋';
+    if (echoLines.length > 0) parts.push(`\n${echoLines.join('\n')}`);
+    parts.push(`\n【刀之记忆】第二章历战之中，与你共鸣最深的佩刀是【${favName}】。\n\n——《霜见刀谭》第二章【百炉百鬼】完。第三章《无锋之夜》（山岚 / 十六夜 / 樱月古丘 / 月见天守）蓄势待发！`);
+
+    return { title: '第二章 · 完', seal: res.seal, sub: res.sub, body: parts.join('\n'), favBladeName: favName, isChapterTwo: true };
   }
 }

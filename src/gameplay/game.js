@@ -62,6 +62,7 @@ export class SideScrollGame {
 
     this.bossActive = false;
     this.pendingBossEndingTimer = 0;
+    this.pendingEnkyoEndingTimer = 0;
     this.settings = { shake: true, flash: true, showHints: true };
 
     this.toastText = '';
@@ -84,13 +85,14 @@ export class SideScrollGame {
     this.tutorialDone = { sheathe: false, drawSlash: false, perfectDodge: false, switchBlade: false };
     this.telemetry = {
       playTime: 0, kills: 0, sheatheCount: 0, iaiCount: 0, perfectDodges: 0, deaths: 0,
-      bladeDamage: { cangfeng: 0, dansui: 0, yoruha: 0, moran: 0, sakura: 0 },
-      bladeKills: { cangfeng: 0, dansui: 0, yoruha: 0, moran: 0, sakura: 0 }
+      bladeDamage: { cangfeng: 0, dansui: 0, yoruha: 0, zhulong: 0, bailu: 0, chanshiyu: 0, wugou: 0, egui: 0, moran: 0, sakura: 0 },
+      bladeKills: { cangfeng: 0, dansui: 0, yoruha: 0, zhulong: 0, bailu: 0, chanshiyu: 0, wugou: 0, egui: 0, moran: 0, sakura: 0 }
     };
     this.stageEnemiesCache = {};
     this.visitedStages = { hiiragi_town: true };
     this.bossActive = false;
     this.pendingBossEndingTimer = 0;
+    this.pendingEnkyoEndingTimer = 0;
     this.hitstopTimer = 0;
     this.iaiFreezeTimer = 0;
     this.setsunaTimer = 0;
@@ -136,6 +138,59 @@ export class SideScrollGame {
     if (this.ui.isShopOpen()) this.ui.closeShop();
     this.ui.hideBladeVoice();
     this.startOpeningMv(false);
+  }
+
+  // 直接踏入第二章《百炉百鬼》（支持标题直入或第一章通关无缝继承！）
+  startChapterTwo(carryOver = false) {
+    if (this.dialogue.isActive()) this.dialogue.close();
+    if (this.ui.isShopOpen()) this.ui.closeShop();
+    this.ui.hideBladeVoice();
+
+    if (!carryOver) {
+      this.resetState();
+      this.player.ownedBlades.dansui = true;
+      this.player.ownedBlades.yoruha = true;
+      this.copper = 60;
+      this.souls = 2;
+      this.fame = 10;
+      this.flags.metChiyo = true;
+      this.flags.gotDansui = true;
+      this.flags.gotYoruha = true;
+      this.flags.gotRustKey = true;
+      this.flags.inscriptionResolved = true;
+      this.flags.bossDefeated = true;
+      this.flags.endingChoice = 'cang';
+      this.visitedStages.ukoku_ridge = true;
+      this.visitedStages.waterfall_cave = true;
+      this.visitedStages.rust_bell_hall = true;
+    }
+
+    this.flags.chapter2Unlocked = true;
+    this.player.hp = this.player.maxHp;
+    this.player.ki = this.player.maxKi;
+    this.player.meds = Math.max(this.player.meds, 2);
+    this.setRespawn('sumizome_hermitage', STAGES.sumizome_hermitage.shrineX, CONFIG.GROUND_Y);
+    this.loadStage('sumizome_hermitage', 220, CONFIG.GROUND_Y);
+    this.screen = 'play';
+    this.ui.setScreen('play');
+    this.input.clearAll();
+    this.audio.playBossPhase();
+    this.showToast('第二章《百炉百鬼》开启！向右寻守卷墨童与第十一铭【墨染】，按 [Q] 可轮换佩刀！', 4.6);
+    this.dialogue.triggerBladeVoice(this, 'sheathe', this.player.bladeId);
+  }
+
+  fastTravelTo(stageId) {
+    const st = STAGES[stageId];
+    if (!st) return;
+    if (this.screen === 'map') {
+      this.screen = 'play';
+      this.ui.setScreen('play');
+    }
+    this.setRespawn(stageId, st.shrineX || 190, CONFIG.GROUND_Y);
+    this.loadStage(stageId, st.shrineX || 190, CONFIG.GROUND_Y);
+    this.audio.playWindChime();
+    this.showToast(`驿传抵达【${st.name}】`, 2.2);
+    this.input.clearAll();
   }
 
   togglePause() {
@@ -209,12 +264,13 @@ export class SideScrollGame {
       this.enemies = [];
       for (const sp of stage.spawns) {
         if (sp.uniqueId === 'ridge_monk' && this.flags.defeatedMonk) continue;
+        if (sp.uniqueId === 'forge_warden' && this.flags.defeatedForgeWarden) continue;
         this.enemies.push(createEnemy(sp));
       }
     }
 
-    if (stageId === 'rust_bell_hall') {
-      this.setRespawn('rust_bell_hall', stage.shrineX, CONFIG.GROUND_Y);
+    if (stageId === 'rust_bell_hall' || stageId === 'sumizome_hermitage' || stageId === 'akaro_forge_city' || stageId === 'shirasagi_ferry') {
+      this.setRespawn(stageId, stage.shrineX, CONFIG.GROUND_Y);
     }
 
     this._initWeather(stage.weather);
@@ -230,16 +286,26 @@ export class SideScrollGame {
 
   _initWeather(mode) {
     this.weatherParticles = [];
+    if (mode === 'snow') {
+      for (let i = 0; i < 68; i++) {
+        this.weatherParticles.push({
+          kind: 'snow', nx: Math.random(), ny: Math.random(),
+          vx: -0.025 - Math.random() * 0.02, vy: 0.09 + Math.random() * 0.08,
+          r: 1.4 + Math.random() * 1.6
+        });
+      }
+      return;
+    }
     const rainCount = mode === 'rain' ? 95 : (mode === 'drizzle' ? 45 : 0);
     for (let i = 0; i < rainCount; i++) {
       this.weatherParticles.push({ kind: 'rain', nx: Math.random(), ny: Math.random(), vx: -0.05, vy: mode === 'rain' ? 0.92 : 0.65 });
     }
-    const ashCount = mode === 'ash' ? 50 : (mode === 'cave' ? 30 : 18);
+    const ashCount = mode === 'ash' ? 56 : (mode === 'cave' ? 30 : 18);
     for (let j = 0; j < ashCount; j++) {
       this.weatherParticles.push({
         kind: 'ash', nx: Math.random(), ny: Math.random(),
         vx: -0.02 - Math.random() * 0.03, vy: -0.03 - Math.random() * 0.04,
-        col: mode === 'cave' ? 0x8b4da8 : (j % 3 === 0 ? 0xe0533c : 0x6d7482)
+        col: mode === 'cave' ? 0x8b4da8 : (j % 3 === 0 ? 0xf28238 : 0x6d7482)
       });
     }
     for (let k = 0; k < 14; k++) {
@@ -292,6 +358,15 @@ export class SideScrollGame {
     this.dialogue.triggerBladeVoice(this, 'bossP1');
   }
 
+  beginEnkyoBossFight() {
+    this.bossActive = true;
+    this.enemies = [createEnemy({ type: 'bossEnkyo', x: 2940, y: CONFIG.GROUND_Y })];
+    this.audio.playBossPhase();
+    this.addShake(CONFIG.PLAYER.SHAKE_IAI);
+    this.showToast('百鬼炉魁 · 炎镜：“左手寒镜、右手赤焰——让我听听你的十道刀铭！”', 3.4);
+    this.dialogue.triggerBladeVoice(this, 'bossEnkyoP1');
+  }
+
   onPlayerDeath() {
     this.telemetry.deaths++;
     this.bossActive = false;
@@ -330,9 +405,17 @@ export class SideScrollGame {
 
   finishChapterOne(choice) {
     this.flags.endingChoice = choice;
+    this.flags.chapter2Unlocked = true;
     this.screen = 'ending';
     this.audio.playBossPhase();
-    this.ui.showEnding(this, choice);
+    this.ui.showEnding(this, choice, false);
+  }
+
+  finishChapterTwo(choice) {
+    this.flags.ch2EndingChoice = choice;
+    this.screen = 'ending';
+    this.audio.playBossPhase();
+    this.ui.showEnding(this, choice, true);
   }
 
   // ================= 固定 1/60s 更新 =================
@@ -438,6 +521,14 @@ export class SideScrollGame {
         return;
       }
     }
+    if (this.pendingEnkyoEndingTimer > 0) {
+      this.pendingEnkyoEndingTimer -= dt;
+      if (this.pendingEnkyoEndingTimer <= 0) {
+        this.dialogue.startEnkyoEndingChoice(this);
+        In.endFrame(dt);
+        return;
+      }
+    }
 
     if (this.shakeMag > 0) this.shakeMag = Math.max(0, this.shakeMag - dt * 36);
 
@@ -528,8 +619,14 @@ export class SideScrollGame {
     if (In.justPressed('blade1')) this.combat.switchBlade(this, 'cangfeng');
     if (In.justPressed('blade2')) this.combat.switchBlade(this, 'dansui');
     if (In.justPressed('blade3')) this.combat.switchBlade(this, 'yoruha');
-    if (In.justPressed('blade4')) this.combat.switchBlade(this, 'moran');
-    if (In.justPressed('blade5')) this.combat.switchBlade(this, 'sakura');
+    if (In.justPressed('blade4')) this.combat.switchBlade(this, 'zhulong');
+    if (In.justPressed('blade5')) this.combat.switchBlade(this, 'bailu');
+    if (In.justPressed('blade6')) this.combat.switchBlade(this, 'chanshiyu');
+    if (In.justPressed('blade7')) this.combat.switchBlade(this, 'wugou');
+    if (In.justPressed('blade8')) this.combat.switchBlade(this, 'egui');
+    if (In.justPressed('blade9')) this.combat.switchBlade(this, 'moran');
+    if (In.justPressed('blade10')) this.combat.switchBlade(this, 'sakura');
+    if (In.justPressed('cycleBlade')) this.combat.cycleBlade(this);
     if (In.justPressed('medicine')) this.combat.useMedicine(this);
 
     const moveX = In.getMoveX();
@@ -691,12 +788,15 @@ export class SideScrollGame {
       p.vx *= 0.8;
       applySidePhysics(p, dt, this.stage, this, false);
       if (p.stateTimer <= 0) {
+        const wasMirror = p.mirrorCounterActive;
+        const triggered = wasMirror ? p.mirrorCounterTriggered : p.counterTriggered;
         p.counterActive = false;
+        p.mirrorCounterActive = false;
         p.state = 'idle';
-        if (!p.counterTriggered) {
-          const refund = Math.ceil(CONFIG.BLADES.dansui.artCost * 0.5);
+        if (!triggered) {
+          const refund = Math.ceil((wasMirror ? CONFIG.BLADES.wugou.artCost : CONFIG.BLADES.dansui.artCost) * 0.5);
           p.ki = Math.min(p.maxKi, p.ki + refund);
-          this.showToast(`逆浪未受击，返还 ${refund} 点气力。`, 1.4);
+          this.showToast(`${wasMirror ? '明镜' : '逆浪'}未受击，返还 ${refund} 点气力。`, 1.4);
         }
       }
       return;
@@ -887,6 +987,7 @@ export class SideScrollGame {
       this.portalCooldown -= dt;
     } else {
       for (const pt of this.stage.portals || []) {
+        if (pt.requireFlag && !this.flags[pt.requireFlag]) continue;
         if (pt.auto && Math.abs(p.x - pt.x) <= pt.r && Math.abs(p.y - pt.y) <= 50) {
           this.loadStage(pt.toMap, pt.toX, pt.toY);
           this.showToast(`抵达【${this.stage.name}】`, 2.2);
@@ -899,6 +1000,13 @@ export class SideScrollGame {
       if (p.x >= this.stage.bossTriggerX) {
         if (!this.flags.bossIntroSeen) this.dialogue.startBossIntro(this);
         else this.beginBossFight();
+      }
+    }
+
+    if (this.stage.id === 'shirasagi_ferry' && !this.bossActive && !this.flags.bossEnkyoDefeated) {
+      if (p.x >= this.stage.bossTriggerX) {
+        if (!this.flags.enkyoIntroSeen) this.dialogue.startEnkyoIntro(this);
+        else this.beginEnkyoBossFight();
       }
     }
 
@@ -948,7 +1056,7 @@ export class SideScrollGame {
   _updateCamera(dt) {
     let minCam = 0;
     let maxCam = Math.max(0, this.stage.width - this.renderer.viewW);
-    if (this.stage.id === 'rust_bell_hall' && this.bossActive) {
+    if (this.stage.bossArenaMinX && this.stage.bossArenaMaxX && this.bossActive) {
       minCam = Math.max(0, this.stage.bossArenaMinX - 30);
       maxCam = Math.max(minCam, this.stage.bossArenaMaxX - this.renderer.viewW + 30);
     }

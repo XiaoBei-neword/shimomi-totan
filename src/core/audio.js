@@ -92,11 +92,13 @@ export class AudioSystem {
     if (!this.unlocked || !this.ctx || !this.rainGain || !this.rainFilter) return;
     const now = this.ctx.currentTime;
     let rainTarget = 0.055;
-    if (stageId === 'ukoku_ridge') rainTarget = 0.14;
+    if (stageId === 'ukoku_ridge' || stageId === 'sumizome_hermitage') rainTarget = 0.14;
     else if (stageId === 'waterfall_cave') rainTarget = 0.10;
-    else if (stageId === 'rust_bell_hall') rainTarget = 0.07;
+    else if (stageId === 'rust_bell_hall' || stageId === 'akaro_forge_city') rainTarget = 0.07;
+    else if (stageId === 'shirasagi_ferry') rainTarget = 0.06;
 
-    const targetFreq = isSetsuna ? 390 : (stageId === 'waterfall_cave' ? 720 : 1480);
+    const targetFreq = isSetsuna ? 390
+      : (stageId === 'waterfall_cave' ? 720 : (stageId === 'akaro_forge_city' ? 540 : (stageId === 'shirasagi_ferry' ? 1950 : 1480)));
     const targetGain = isSetsuna ? rainTarget * 1.25 : rainTarget;
     this.rainFilter.frequency.setTargetAtTime(targetFreq, now, 0.08);
     this.rainGain.gain.setTargetAtTime(targetGain, now, 0.12);
@@ -153,8 +155,11 @@ export class AudioSystem {
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = 'sawtooth';
-    const base = bladeId === 'moran' ? 1320
-      : (bladeId === 'sakura' ? 1560 : (bladeId === 'yoruha' ? 1480 : (bladeId === 'dansui' ? 860 : 1120)));
+    const baseMap = {
+      moran: 1320, sakura: 1560, yoruha: 1480, dansui: 860,
+      zhulong: 720, bailu: 1680, chanshiyu: 1840, wugou: 1960, egui: 680
+    };
+    const base = baseMap[bladeId] || 1120;
     osc.frequency.setValueAtTime(base * 0.7, now);
     osc.frequency.exponentialRampToValueAtTime(base * (1.25 + stacks * 0.14), now + 0.14);
 
@@ -237,14 +242,20 @@ export class AudioSystem {
     const dur = isHeavy ? 0.20 : 0.11;
     let freq = 1650;
     if (bladeId === 'dansui') freq = isHeavy ? 620 : 940;
+    else if (bladeId === 'zhulong' || bladeId === 'egui') freq = isHeavy ? 520 : 780;
+    else if (bladeId === 'bailu' || bladeId === 'wugou') freq = isHeavy ? 2200 : 2900;
+    else if (bladeId === 'chanshiyu') freq = isHeavy ? 2600 : 3400;
     else if (bladeId === 'yoruha') freq = isHeavy ? 2100 : 2800;
     else freq = isHeavy ? 1100 : 1650;
     this._playNoiseBurst(dur, freq, isHeavy ? 0.28 : 0.18);
 
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
-    osc.type = bladeId === 'yoruha' ? 'sine' : 'triangle';
-    const f0 = bladeId === 'dansui' ? 270 : (bladeId === 'yoruha' ? 1220 : 480);
+    osc.type = (bladeId === 'yoruha' || bladeId === 'bailu' || bladeId === 'chanshiyu' || bladeId === 'wugou') ? 'sine' : 'triangle';
+    const f0 = bladeId === 'dansui' ? 270
+      : (bladeId === 'zhulong' || bladeId === 'egui' ? 230
+        : (bladeId === 'chanshiyu' || bladeId === 'wugou' ? 1420
+          : (bladeId === 'yoruha' || bladeId === 'bailu' ? 1220 : 480)));
     osc.frequency.setValueAtTime(f0, now);
     osc.frequency.exponentialRampToValueAtTime(f0 * 0.42, now + dur);
     g.gain.setValueAtTime(isHeavy ? 0.18 : 0.10, now);
