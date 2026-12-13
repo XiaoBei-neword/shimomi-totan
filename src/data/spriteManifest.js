@@ -1,5 +1,5 @@
 // ============================================================================
-// 《霜见刀谭》紧凑《Inari》风格像素精灵表清单（含主角机身/刀光分色层与第二章角色/Boss）
+// 《霜见刀谭》紧凑《Inari》风格像素精灵表清单（含主角机身/刀光分色层与青岚师父）
 // ============================================================================
 export const SPRITE_MANIFEST = {
   "saku": {
@@ -389,6 +389,21 @@ export const SPRITE_MANIFEST = {
       }
     }
   },
+  "npc_master": {
+    "file": "./assets/sprites/npc_master_sheet.png",
+    "cellW": 48,
+    "cellH": 48,
+    "anchorX": 0.5,
+    "anchorY": 0.91667,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "count": 6,
+        "fps": 6,
+        "loop": true
+      }
+    }
+  },
   "enemy_grunt": {
     "file": "./assets/sprites/enemy_grunt_sheet.png",
     "cellW": 80,
@@ -547,6 +562,57 @@ export const SPRITE_MANIFEST = {
         "row": 0,
         "count": 6,
         "fps": 7,
+        "loop": true
+      },
+      "run": {
+        "row": 1,
+        "count": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "windup_iai": {
+        "row": 2,
+        "count": 4,
+        "fps": 10,
+        "loop": false
+      },
+      "attack": {
+        "row": 3,
+        "count": 5,
+        "fps": 16,
+        "loop": false
+      },
+      "stagger": {
+        "row": 4,
+        "count": 3,
+        "fps": 7,
+        "loop": true
+      },
+      "hurt": {
+        "row": 5,
+        "count": 3,
+        "fps": 14,
+        "loop": false
+      },
+      "death": {
+        "row": 6,
+        "count": 5,
+        "fps": 7,
+        "loop": false
+      }
+    }
+  },
+  "boss_master": {
+    "file": "./assets/sprites/boss_master_sheet.png",
+    "cellW": 128,
+    "cellH": 80,
+    "anchorX": 0.5,
+    "anchorY": 0.925,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "count": 6,
+        "fps": 6,
         "loop": true
       },
       "run": {

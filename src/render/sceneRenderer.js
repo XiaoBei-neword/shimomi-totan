@@ -265,9 +265,7 @@ export class SceneRenderer {
     if (stage.groundStyle === 'ridge') { topCol = 0x364a38; bodyCol = 0x1a1715; }
     else if (stage.groundStyle === 'cave') { topCol = 0x2d243b; bodyCol = 0x100d18; }
     else if (stage.groundStyle === 'temple') { topCol = 0x453e42; bodyCol = 0x191518; }
-    else if (stage.groundStyle === 'hermitage') { topCol = 0x2d333c; bodyCol = 0x101318; }
-    else if (stage.groundStyle === 'forge') { topCol = 0x5c362a; bodyCol = 0x1c1210; }
-    else if (stage.groundStyle === 'ice') { topCol = 0x739cb5; bodyCol = 0x152436; }
+    else if (stage.groundStyle === 'bamboo' || stage.groundStyle === 'pavilion') { topCol = 0x8ea67c; bodyCol = 0x3b473b; }
 
     g.rect(0, gy, w, h).fill({ color: bodyCol });
     g.rect(0, gy, w, 6).fill({ color: topCol });
@@ -444,7 +442,7 @@ export class SceneRenderer {
     }
 
     this.bgOverlayGfx.clear();
-    this.bgOverlayGfx.rect(0, 0, sw, sh).fill({ color: stage.ambientTint || 0x0d0d12, alpha: 0.28 });
+    this.bgOverlayGfx.rect(0, 0, sw, sh).fill({ color: stage.ambientTint || 0x0d0d12, alpha: stage.ambientAlpha ?? 0.28 });
 
     this.worldContainer.scale.set(this.worldScale);
     this.worldContainer.x = (-game.camX + shakeX) * this.worldScale;
@@ -574,19 +572,19 @@ export class SceneRenderer {
         sp.scale.set(-CHAR_SCALE, CHAR_SCALE);
       }
     }
-    if (stage.id === 'shirasagi_ferry' && game.flags.bossEnkyoDefeated) {
-      const bTex = this.assets.getSheetFrame('boss_enkyo', 'death', 4);
+    if (stage.id === 'duanfeng_pavilion' && game.flags.bossMasterDefeated) {
+      const bTex = this.assets.getSheetFrame('boss_master', 'death', 4);
       if (bTex) {
-        const ay = this.assets.getSheetAnchorY('boss_enkyo');
+        const ay = this.assets.getSheetAnchorY('boss_master');
         const sp = this._getPooledSprite(this.entitySprites, this.entityLayer, eIdx++, bTex);
         sp.anchor.set(0.5, ay);
-        sp.x = 2780;
+        sp.x = 930;
         sp.y = CONFIG.GROUND_Y;
         sp.scale.set(-CHAR_SCALE, CHAR_SCALE);
       }
     }
 
-    // 敌人（四套紧凑模型：普通杂兵 enemy_grunt / 铁伞重甲&炉守重甲 enemy_monk / 第一章十文字 / 第二章炎镜）
+    // 敌人（四套紧凑模型：普通杂兵 enemy_grunt / 铁伞&护岗重甲 enemy_monk / 第一章十文字 / 第二章青岚师父）
     for (const en of game.enemies) {
       if (en.dead) continue;
       let tex = null;
@@ -596,9 +594,9 @@ export class SceneRenderer {
         tex = this.assets.sprites.props.dummy;
         ay = 1.0;
       } else {
-        const sheetKey = en.type === 'bossEnkyo'
-          ? 'boss_enkyo'
-          : (en.isBoss ? 'boss_tenmonji' : ((en.type === 'monk' || en.type === 'furnaceWarden') ? 'enemy_monk' : 'enemy_grunt'));
+        const sheetKey = en.type === 'bossMaster'
+          ? 'boss_master'
+          : (en.isBoss ? 'boss_tenmonji' : ((en.type === 'monk' || en.type === 'bambooGuardian') ? 'enemy_monk' : 'enemy_grunt'));
         ay = this.assets.getSheetAnchorY(sheetKey);
 
         if (en.dying) {
@@ -639,8 +637,8 @@ export class SceneRenderer {
       sp.scale.set(eFace * dScale, dScale);
 
       if (en.type === 'archer') sp.tint = 0xc5d8c2;
-      else if (en.type === 'furnaceWarden') sp.tint = 0xffb896; // 赤炭炉守重甲暖橙色调区分
-      if (en.type === 'clone') { sp.alpha = 0.56; sp.tint = 0x8e96a8; }
+      else if (en.type === 'bambooGuardian') sp.tint = 0xb8e6c2;
+      if (en.type === 'clone') { sp.alpha = 0.56; sp.tint = 0x8ea894; }
       if (en.frozenTimer > 0) sp.tint = 0x9be2ff; // 白鹭冰冻冰蓝着色
       else if (en.scorchTimer > 0) sp.tint = 0xff9e66; // 烛龙灼烧炽橙着色
       if (en.dying) {
@@ -691,9 +689,11 @@ export class SceneRenderer {
       pClip = 'draw_slash';
       pParam = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || 0.30));
       pByProg = true;
-    } else if (p.state === 'heavyWindup') {
+    } else if (p.state === 'heavyWindup' || p.state === 'shanlanCharge') {
       pClip = 'heavy_windup';
-      pParam = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || CONFIG.PLAYER.HEAVY_WINDUP));
+      pParam = p.state === 'shanlanCharge'
+        ? Math.min(0.99, p.shanlanCharge)
+        : (1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || CONFIG.PLAYER.HEAVY_WINDUP)));
       pByProg = true;
     } else if (p.state === 'heavy') {
       pClip = 'heavy_slash';
@@ -814,24 +814,12 @@ export class SceneRenderer {
       } else if (it.kind === 'yoruhaAltar' && !game.flags.gotYoruha) {
         g.rect(it.x - 13, it.y - 36 + bob, 26, 3).fill({ color: 0xebe5d5 });
         drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xa67db8, 0.80);
-      } else if (it.kind === 'moranAltar' && !game.player.ownedBlades.moran) {
-        g.rect(it.x - 16, it.y - 36 + bob, 32, 3).fill({ color: 0xf2ece0 });
-        drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0x222633, 0.85);
-      } else if (it.kind === 'zhulongAltar' && !game.player.ownedBlades.zhulong) {
-        g.rect(it.x - 17, it.y - 36 + bob, 34, 3).fill({ color: 0xffd175 });
-        drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xf28238, 0.88);
-      } else if (it.kind === 'eguiAltar' && !game.player.ownedBlades.egui) {
-        g.rect(it.x - 15, it.y - 36 + bob, 30, 3).fill({ color: 0xff6b7a });
-        drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xc92a3e, 0.88);
-      } else if (it.kind === 'bailuAltar' && !game.player.ownedBlades.bailu) {
-        g.rect(it.x - 17, it.y - 36 + bob, 34, 3).fill({ color: 0xffffff });
-        drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xc2ecff, 0.90);
       } else if (it.kind === 'chanshiyuAltar' && !game.player.ownedBlades.chanshiyu) {
-        g.rect(it.x - 16, it.y - 36 + bob, 32, 3).fill({ color: 0xf4fce8 });
-        drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xc6e89e, 0.88);
-      } else if (it.kind === 'wugouAltar' && !game.player.ownedBlades.wugou) {
-        g.rect(it.x - 16, it.y - 36 + bob, 32, 3).fill({ color: 0xd8e8ff });
-        drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xffffff, 0.92);
+        g.rect(it.x - 16, it.y - 36 + bob, 32, 3).fill({ color: 0xf4fff8 });
+        drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xb8ebd0, 0.90);
+      } else if (it.kind === 'shanlanAltar' && !game.player.ownedBlades.shanlan) {
+        g.rect(it.x - 20, it.y - 38 + bob, 40, 4).fill({ color: 0x9ce8b2 });
+        drawImpactStar(g, it.x, it.y - 37 + bob, 16, 0x7fd99b, 0.92);
       } else if (it.kind === 'xiaolingBlade' && !game.flags.pickedXiaolingBlade) {
         drawImpactStar(g, it.x, it.y - 24 + bob, 9, 0xd6b667, 0.85);
       } else if ((it.kind === 'hiddenSoul' && !game.flags.gotHiddenShrineSoul) || (it.kind === 'hiddenSoulCh2' && !game.flags.gotHiddenSoulCh2)) {
@@ -843,16 +831,35 @@ export class SceneRenderer {
       }
     }
 
-    if ((stage.id === 'rust_bell_hall' || stage.id === 'shirasagi_ferry') && game.bossActive && stage.bossArenaMinX) {
+    if ((stage.id === 'rust_bell_hall' || stage.id === 'duanfeng_pavilion') && game.bossActive && stage.bossArenaMinX) {
       const pulse = 0.6 + 0.3 * Math.sin(game.time * 6);
-      const wallCol = stage.id === 'shirasagi_ferry' ? 0xf28238 : 0xe0533c;
+      const wallCol = stage.id === 'duanfeng_pavilion' ? 0x7fd99b : 0xe0533c;
       g.rect(stage.bossArenaMinX - 2, CONFIG.GROUND_Y - 130, 3, 130).fill({ color: wallCol, alpha: pulse });
     }
 
-    // 玩家状态特效：彻底移除格格不入的大红圆环与大星芒！改用细腻 1:1 低像素鞘口微光精灵
+    // 玩家状态特效：山岚野太刀【U 蓄风 / 长按 K 耗气蓄力】展示 Nano Banana 像素风环 vfx_shanlan_charge；其余名刀用细腻鞘口微光
     const b = CONFIG.BLADES[p.bladeId];
+    const isShanlanWind = p.bladeId === 'shanlan' && (p.sheathed || p.state === 'shanlanCharge') && p.state !== 'dying' && p.state !== 'dead';
+    const windTex = this.assets.vfxTex.vfx_shanlan_charge;
     const glintTex = this.assets.vfxTex.vfx_sheathe_glint;
-    if (p.sheathed && p.state !== 'dying' && p.state !== 'dead' && glintTex) {
+    if (isShanlanWind && windTex) {
+      this.sheatheGlintSprite.texture = windTex;
+      this.sheatheGlintSprite.visible = true;
+      this.sheatheGlintSprite.x = Math.round(p.x);
+      this.sheatheGlintSprite.y = Math.round(p.y - 10);
+      const lvl = p.state === 'shanlanCharge' ? (0.75 + p.shanlanCharge * 0.7) : (0.68 + p.fengyi * 0.16);
+      this.sheatheGlintSprite.scale.set(lvl * p.facing, lvl * 0.85);
+      this.sheatheGlintSprite.alpha = 0.88;
+      this.sheatheGlintSprite.tint = 0xffffff;
+      // 长按 K 耗气蓄力风力槽（脚下高可读像素蓄力条！）
+      if (p.state === 'shanlanCharge') {
+        const bw = 34;
+        const bx = p.x - bw / 2;
+        const by = p.y + 5;
+        g.rect(bx - 1, by - 1, bw + 2, 5).fill({ color: 0x0d0d12, alpha: 0.9 });
+        g.rect(bx, by, Math.max(2, bw * p.shanlanCharge), 3).fill({ color: p.shanlanCharge >= 0.85 ? 0xf2fff4 : 0x7fd99b });
+      }
+    } else if (p.sheathed && p.state !== 'dying' && p.state !== 'dead' && glintTex) {
       this.sheatheGlintSprite.texture = glintTex;
       this.sheatheGlintSprite.visible = true;
       this.sheatheGlintSprite.x = Math.round(p.x + p.facing * 2);
@@ -861,8 +868,7 @@ export class SceneRenderer {
       const sc = p.fengyi >= 3 ? (0.72 + pulse * 0.24) : (0.48 + p.fengyi * 0.10 + pulse * 0.12);
       this.sheatheGlintSprite.scale.set(sc);
       this.sheatheGlintSprite.alpha = p.fengyi >= 3 ? 0.92 : (0.45 + pulse * 0.35);
-      this.sheatheGlintSprite.tint = p.bladeId === 'moran' ? 0xf2ece0 : (p.bladeId === 'sakura' ? 0xffd7e6 : b.colorPrimary);
-      // 满层时仅在鞘旁飘出 1px 细腻低像素微粒，不遮挡角色轮廓
+      this.sheatheGlintSprite.tint = p.bladeId === 'moran' ? 0xf2ece0 : (p.bladeId === 'sakura' ? 0xffd7e6 : b.smearColor ?? b.colorPrimary);
       if (p.fengyi >= 3 && Math.floor(game.time * 24) % 4 === 0) {
         const mx = Math.round(p.x + (Math.sin(game.time * 17) * 7));
         const my = Math.round(p.y - 8 - ((game.time * 24) % 18));
@@ -951,22 +957,19 @@ export class SceneRenderer {
         drawInkRibbonProjectile(g, pr, game.time);
       } else if (pr.kind === 'sakuraVortex') {
         drawSakuraVortexProjectile(g, pr, game.time);
-      } else if (pr.kind === 'lavaPillar') {
-        drawLavaPillarProjectile(g, pr, game.time);
-      } else if (pr.kind === 'fireRing') {
-        drawFireRingProjectile(g, pr, game.time);
-      } else if (pr.kind === 'frostFeather' || pr.kind === 'frostShard') {
-        drawFrostFeatherProjectile(g, pr);
-      } else if (pr.kind === 'frostMirror') {
-        drawFrostMirrorProjectile(g, pr, game.time);
+      } else if (pr.kind === 'galePillar') {
+        if (!pr.exploded) {
+          const prog = 1 - Math.max(0, pr.timer / Math.max(0.01, pr.maxTimer || 0.5));
+          g.rect(pr.x - pr.radius, pr.y - 4, pr.radius * 2, 5).fill({ color: 0x7fd99b, alpha: 0.45 + prog * 0.5 });
+        }
+      } else if (pr.kind === 'cicadaNeedle') {
+        const ang = Math.atan2(pr.vy, pr.vx);
+        const dx = Math.cos(ang) * 12;
+        const dy = Math.sin(ang) * 12;
+        g.moveTo(pr.x - dx * 1.4, pr.y - dy * 1.4).lineTo(pr.x + dx, pr.y + dy).stroke({ width: 2.2, color: 0xb8ebd0 });
+        g.circle(pr.x + dx, pr.y + dy, 2.2).fill({ color: 0xffffff });
       } else if (pr.kind === 'sonicPulse') {
         drawSonicPulseProjectile(g, pr);
-      } else if (pr.kind === 'sonicSlash') {
-        if (pr.timer <= 0.14) {
-          const a = Math.max(0, pr.life / 0.18);
-          g.moveTo(pr.x - 24, pr.y - 14).lineTo(pr.x + 24, pr.y + 14).stroke({ width: 2.6, color: 0xc6e89e, alpha: a });
-          g.moveTo(pr.x - 24, pr.y - 14).lineTo(pr.x + 24, pr.y + 14).stroke({ width: 1.2, color: 0xf4fce8, alpha: a });
-        }
       } else if (pr.kind === 'inkWave') {
         const dir = pr.vx >= 0 ? 1 : -1;
         drawStyledSlash(g, {
@@ -1008,9 +1011,28 @@ export class SceneRenderer {
         .stroke({ width: (ic.thick || 2.4), color: 0x0b0c12, alpha: fade * 0.96 });
     }
 
-    // 墨染三阶【圆相墨痕】与 Nano Banana 低像素简约战斗特效精灵池（背层樱满月 + 前层斩光/花涡/圆相）
+    // 墨染圆相 + Nano Banana 低像素战斗特效精灵池 + 山岚持续型像素龙卷/裂风波投射物！
     let vbIdx = 0;
     let vfIdx = 0;
+    for (const pr of game.projectiles) {
+      if (pr.kind === 'windVortex' && this.assets.vfxTex.vfx_shanlan_vortex) {
+        const sp = this._getPooledSprite(this.vfxFrontSprites, this.vfxFrontLayer, vfIdx++, this.assets.vfxTex.vfx_shanlan_vortex);
+        sp.anchor.set(0.5, 0.92);
+        const pulse = 1.0 + Math.sin(game.time * 20) * 0.08;
+        const flip = Math.floor(game.time * 14) % 2 === 0 ? 1 : -1;
+        sp.x = pr.x;
+        sp.y = pr.y;
+        sp.scale.set(flip * 1.35 * pulse, 1.45 * pulse);
+        sp.alpha = Math.min(1, pr.life * 2.5);
+      } else if (pr.kind === 'galeWave' && this.assets.vfxTex.vfx_shanlan_wave) {
+        const sp = this._getPooledSprite(this.vfxFrontSprites, this.vfxFrontLayer, vfIdx++, this.assets.vfxTex.vfx_shanlan_wave);
+        sp.anchor.set(0.5);
+        sp.x = pr.x;
+        sp.y = pr.y;
+        sp.scale.set((pr.facing || (pr.vx >= 0 ? 1 : -1)) * 1.15, 1.15);
+        sp.alpha = Math.min(1, pr.life * 2.5);
+      }
+    }
     for (const vs of game.fx.vfxSprites || []) {
       const tex = this.assets.vfxTex[vs.texKey];
       if (!tex) continue;
@@ -1067,8 +1089,8 @@ export class SceneRenderer {
         g.rect(sx, sy, 3.2, 2.2).fill({ color: wp.col, alpha: 0.70 });
       } else if (wp.kind === 'sakura') {
         g.ellipse(sx, sy, 3.5, 2.0).fill({ color: wp.col, alpha: 0.82 });
-      } else if (wp.kind === 'snow') {
-        g.circle(sx, sy, wp.r || 2.1).fill({ color: 0xdaf4ff, alpha: 0.78 });
+      } else if (wp.kind === 'bambooLeaf') {
+        g.ellipse(sx, sy, 4.4, 1.8).fill({ color: wp.col || 0x7fd99b, alpha: 0.85 });
       } else if (wp.kind === 'leaf') {
         g.ellipse(sx, sy, 4.0, 1.8).fill({ color: 0xb4774f, alpha: 0.75 });
       }

@@ -62,7 +62,7 @@ export class SideScrollGame {
 
     this.bossActive = false;
     this.pendingBossEndingTimer = 0;
-    this.pendingEnkyoEndingTimer = 0;
+    this.pendingMasterEndingTimer = 0;
     this.settings = { shake: true, flash: true, showHints: true };
 
     this.toastText = '';
@@ -85,14 +85,14 @@ export class SideScrollGame {
     this.tutorialDone = { sheathe: false, drawSlash: false, perfectDodge: false, switchBlade: false };
     this.telemetry = {
       playTime: 0, kills: 0, sheatheCount: 0, iaiCount: 0, perfectDodges: 0, deaths: 0,
-      bladeDamage: { cangfeng: 0, dansui: 0, yoruha: 0, zhulong: 0, bailu: 0, chanshiyu: 0, wugou: 0, egui: 0, moran: 0, sakura: 0 },
-      bladeKills: { cangfeng: 0, dansui: 0, yoruha: 0, zhulong: 0, bailu: 0, chanshiyu: 0, wugou: 0, egui: 0, moran: 0, sakura: 0 }
+      bladeDamage: { cangfeng: 0, dansui: 0, yoruha: 0, chanshiyu: 0, shanlan: 0, moran: 0, sakura: 0 },
+      bladeKills: { cangfeng: 0, dansui: 0, yoruha: 0, chanshiyu: 0, shanlan: 0, moran: 0, sakura: 0 }
     };
     this.stageEnemiesCache = {};
     this.visitedStages = { hiiragi_town: true };
     this.bossActive = false;
     this.pendingBossEndingTimer = 0;
-    this.pendingEnkyoEndingTimer = 0;
+    this.pendingMasterEndingTimer = 0;
     this.hitstopTimer = 0;
     this.iaiFreezeTimer = 0;
     this.setsunaTimer = 0;
@@ -140,7 +140,7 @@ export class SideScrollGame {
     this.startOpeningMv(false);
   }
 
-  // 直接踏入第二章《百炉百鬼》（支持标题直入或第一章通关无缝继承！）
+  // 直接踏入第二章《风岚听蝉》（晴天淡绿竹林 · 拜访青岚师父指引解锁【蝉时雨】与【山岚】）
   startChapterTwo(carryOver = false) {
     if (this.dialogue.isActive()) this.dialogue.close();
     if (this.ui.isShopOpen()) this.ui.closeShop();
@@ -169,13 +169,13 @@ export class SideScrollGame {
     this.player.hp = this.player.maxHp;
     this.player.ki = this.player.maxKi;
     this.player.meds = Math.max(this.player.meds, 2);
-    this.setRespawn('sumizome_hermitage', STAGES.sumizome_hermitage.shrineX, CONFIG.GROUND_Y);
-    this.loadStage('sumizome_hermitage', 220, CONFIG.GROUND_Y);
+    this.setRespawn('fenglan_bamboo_ridge', STAGES.fenglan_bamboo_ridge.shrineX, CONFIG.GROUND_Y);
+    this.loadStage('fenglan_bamboo_ridge', 240, CONFIG.GROUND_Y);
     this.screen = 'play';
     this.ui.setScreen('play');
     this.input.clearAll();
-    this.audio.playBossPhase();
-    this.showToast('第二章《百炉百鬼》开启！向右寻守卷墨童与第十一铭【墨染】，按 [Q] 可轮换佩刀！', 4.6);
+    this.audio.playWindChime();
+    this.showToast('第二章《风岚听蝉》开启！向右亭畔按 [E] 拜访【青岚师父】，承其指引寻得【蝉时雨】与【山岚】！', 4.8);
     this.dialogue.triggerBladeVoice(this, 'sheathe', this.player.bladeId);
   }
 
@@ -264,12 +264,12 @@ export class SideScrollGame {
       this.enemies = [];
       for (const sp of stage.spawns) {
         if (sp.uniqueId === 'ridge_monk' && this.flags.defeatedMonk) continue;
-        if (sp.uniqueId === 'forge_warden' && this.flags.defeatedForgeWarden) continue;
+        if (sp.uniqueId === 'bamboo_guardian' && this.flags.defeatedBambooGuardian) continue;
         this.enemies.push(createEnemy(sp));
       }
     }
 
-    if (stageId === 'rust_bell_hall' || stageId === 'sumizome_hermitage' || stageId === 'akaro_forge_city' || stageId === 'shirasagi_ferry') {
+    if (stageId === 'rust_bell_hall' || stageId === 'fenglan_bamboo_ridge' || stageId === 'duanfeng_pavilion') {
       this.setRespawn(stageId, stage.shrineX, CONFIG.GROUND_Y);
     }
 
@@ -286,12 +286,13 @@ export class SideScrollGame {
 
   _initWeather(mode) {
     this.weatherParticles = [];
-    if (mode === 'snow') {
-      for (let i = 0; i < 68; i++) {
+    if (mode === 'bamboo_sunny') {
+      // 晴天淡绿中国武侠竹林：柔和漂浮翠竹叶与晴日光尘（无雨无暗灰！）
+      for (let i = 0; i < 32; i++) {
         this.weatherParticles.push({
-          kind: 'snow', nx: Math.random(), ny: Math.random(),
-          vx: -0.025 - Math.random() * 0.02, vy: 0.09 + Math.random() * 0.08,
-          r: 1.4 + Math.random() * 1.6
+          kind: 'bambooLeaf', nx: Math.random(), ny: Math.random(),
+          vx: -0.045 - Math.random() * 0.03, vy: 0.035 + Math.random() * 0.04,
+          col: i % 3 === 0 ? 0x6ba668 : (i % 3 === 1 ? 0x9cd48e : 0xe4f5cf)
         });
       }
       return;
@@ -358,13 +359,13 @@ export class SideScrollGame {
     this.dialogue.triggerBladeVoice(this, 'bossP1');
   }
 
-  beginEnkyoBossFight() {
+  beginMasterBossFight() {
     this.bossActive = true;
-    this.enemies = [createEnemy({ type: 'bossEnkyo', x: 2940, y: CONFIG.GROUND_Y })];
+    this.enemies = [createEnemy({ type: 'bossMaster', x: 1080, y: CONFIG.GROUND_Y })];
     this.audio.playBossPhase();
     this.addShake(CONFIG.PLAYER.SHAKE_IAI);
-    this.showToast('百鬼炉魁 · 炎镜：“左手寒镜、右手赤焰——让我听听你的十道刀铭！”', 3.4);
-    this.dialogue.triggerBladeVoice(this, 'bossEnkyoP1');
+    this.showToast('青岚师父：“云台晴风起——亮出【蝉时雨】与【山岚】，让为师看看你的进境！”', 3.4);
+    this.dialogue.triggerBladeVoice(this, 'bossMasterP1');
   }
 
   onPlayerDeath() {
@@ -521,10 +522,10 @@ export class SideScrollGame {
         return;
       }
     }
-    if (this.pendingEnkyoEndingTimer > 0) {
-      this.pendingEnkyoEndingTimer -= dt;
-      if (this.pendingEnkyoEndingTimer <= 0) {
-        this.dialogue.startEnkyoEndingChoice(this);
+    if (this.pendingMasterEndingTimer > 0) {
+      this.pendingMasterEndingTimer -= dt;
+      if (this.pendingMasterEndingTimer <= 0) {
+        this.dialogue.startMasterEndingChoice(this);
         In.endFrame(dt);
         return;
       }
@@ -597,35 +598,39 @@ export class SideScrollGame {
     if (p.kiDelay > 0) p.kiDelay = Math.max(0, p.kiDelay - dt);
     else if (p.ki < p.maxKi) p.ki = Math.min(p.maxKi, p.ki + CONFIG.PLAYER.KI_REGEN_PER_SEC * dt);
 
-    // 收刀蓄积锋意 / 墨水 / 樱魄（墨染蓄力全场最快！使用细腻低像素微粒代替粗暴圆环）
+    // 收刀蓄积锋意 / 墨水 / 樱魄 / 岚风（山岚野太刀为【聚岚蓄风】旋转风环！）
     if (p.sheathed && p.fengyi < CONFIG.PLAYER.FENGYI_MAX && p.state !== 'hurt' && p.state !== 'dead' && p.state !== 'dying') {
       const interval = CONFIG.PLAYER.FENGYI_INTERVAL / (b.fengyiSpeedMult || 1);
       p.fengyiProg += dt;
       if (p.fengyiProg >= interval) {
         p.fengyiProg -= interval;
         p.fengyi++;
-        this.audio.playFengyiTick(p.fengyi);
-        if (p.bladeId === 'sakura') {
-          spawnSakuraPetals(this.fx, p.x, p.y - 16, p.fengyi === 3 ? 9 : 4);
+        if (p.bladeId === 'shanlan') {
+          this.audio.playShanlanGather(p.fengyi);
+          spawnVfxSprite(this.fx, 'vfx_shanlan_charge', p.x, p.y - 12, {
+            scale: 0.9 + p.fengyi * 0.2, growTo: 1.25 + p.fengyi * 0.22, dur: 0.34
+          });
         } else {
-          spawnSparks(this.fx, p.x + p.facing * 3, p.y - 14, p.fengyi === 3 ? 7 : 4, b.colorGlow, p.bladeId === 'moran' ? 'inkdrop' : 'dot');
+          this.audio.playFengyiTick(p.fengyi);
+          if (p.bladeId === 'sakura') {
+            spawnSakuraPetals(this.fx, p.x, p.y - 16, p.fengyi === 3 ? 9 : 4);
+          } else {
+            spawnSparks(this.fx, p.x + p.facing * 3, p.y - 14, p.fengyi === 3 ? 7 : 4, b.colorGlow, p.bladeId === 'moran' ? 'inkdrop' : 'dot');
+          }
+          spawnVfxSprite(this.fx, 'vfx_sheathe_glint', p.x + p.facing * 3, p.y - 14, {
+            scale: p.fengyi === 3 ? 1.25 : 0.9, tint: b.colorPrimary, dur: 0.22
+          });
         }
-        spawnVfxSprite(this.fx, 'vfx_sheathe_glint', p.x + p.facing * 3, p.y - 14, {
-          scale: p.fengyi === 3 ? 1.25 : 0.9, tint: b.colorPrimary, dur: 0.22
-        });
       }
     }
 
     if (In.justPressed('blade1')) this.combat.switchBlade(this, 'cangfeng');
     if (In.justPressed('blade2')) this.combat.switchBlade(this, 'dansui');
     if (In.justPressed('blade3')) this.combat.switchBlade(this, 'yoruha');
-    if (In.justPressed('blade4')) this.combat.switchBlade(this, 'zhulong');
-    if (In.justPressed('blade5')) this.combat.switchBlade(this, 'bailu');
-    if (In.justPressed('blade6')) this.combat.switchBlade(this, 'chanshiyu');
-    if (In.justPressed('blade7')) this.combat.switchBlade(this, 'wugou');
-    if (In.justPressed('blade8')) this.combat.switchBlade(this, 'egui');
-    if (In.justPressed('blade9')) this.combat.switchBlade(this, 'moran');
-    if (In.justPressed('blade10')) this.combat.switchBlade(this, 'sakura');
+    if (In.justPressed('blade4')) this.combat.switchBlade(this, 'chanshiyu');
+    if (In.justPressed('blade5')) this.combat.switchBlade(this, 'shanlan');
+    if (In.justPressed('blade6')) this.combat.switchBlade(this, 'moran');
+    if (In.justPressed('blade7')) this.combat.switchBlade(this, 'sakura');
     if (In.justPressed('cycleBlade')) this.combat.cycleBlade(this);
     if (In.justPressed('medicine')) this.combat.useMedicine(this);
 
@@ -774,6 +779,44 @@ export class SideScrollGame {
       return;
     }
 
+    // 山岚野太刀【长按 K 耗气蓄力重斩】：按住 K 持续消耗「气」换取重斩风力（0 -> 1.0），松开或满气立即释放！
+    if (p.state === 'shanlanCharge') {
+      p.shanlanChargeTime += dt;
+      p.vx *= 0.80;
+      if (moveX !== 0) p.facing = moveX > 0 ? 1 : -1;
+      applySidePhysics(p, dt, this.stage, this, false);
+      if (In.consumeBuffered('dodge')) {
+        p.shanlanCharge = 0;
+        p.shanlanWindStacks = 0;
+        this.combat.startDodge(this, moveX);
+        return;
+      }
+      const kiDrain = 24 * dt; // 每秒消耗 24 气，最高约 40 气蓄满 100% 重斩风力
+      const canDrain = p.ki >= 1 && p.shanlanCharge < 1.0;
+      if (In.isHeld('heavy') && canDrain) {
+        const spent = Math.min(p.ki, kiDrain);
+        p.ki = Math.max(0, p.ki - spent);
+        p.kiDelay = CONFIG.PLAYER.KI_REGEN_DELAY;
+        p.shanlanCharge = Math.min(1.0, p.shanlanCharge + spent / 38);
+        const newTier = p.shanlanCharge >= 0.95 ? 3 : (p.shanlanCharge >= 0.50 ? 2 : (p.shanlanCharge >= 0.20 ? 1 : 0));
+        if (newTier > p.shanlanChargeTier) {
+          p.shanlanChargeTier = newTier;
+          this.audio.playShanlanGather(newTier);
+          spawnVfxSprite(this.fx, 'vfx_shanlan_charge', p.x, p.y - 12, {
+            scale: 0.95 + newTier * 0.22, growTo: 1.3 + newTier * 0.26, dur: 0.32
+          });
+        }
+        p.shanlanAuraTick -= dt;
+        if (p.shanlanAuraTick <= 0) {
+          p.shanlanAuraTick = 0.24;
+          spawnSparks(this.fx, p.x, p.y - 16, 4, 0x9ce8b2, 'dot');
+        }
+      } else if (p.shanlanChargeTime >= 0.16) {
+        this.combat.releaseShanlanHeavy(this);
+      }
+      return;
+    }
+
     if (p.state === 'heavyWindup') {
       p.stateTimer -= dt;
       p.vx *= 0.85;
@@ -788,15 +831,12 @@ export class SideScrollGame {
       p.vx *= 0.8;
       applySidePhysics(p, dt, this.stage, this, false);
       if (p.stateTimer <= 0) {
-        const wasMirror = p.mirrorCounterActive;
-        const triggered = wasMirror ? p.mirrorCounterTriggered : p.counterTriggered;
         p.counterActive = false;
-        p.mirrorCounterActive = false;
         p.state = 'idle';
-        if (!triggered) {
-          const refund = Math.ceil((wasMirror ? CONFIG.BLADES.wugou.artCost : CONFIG.BLADES.dansui.artCost) * 0.5);
+        if (!p.counterTriggered) {
+          const refund = Math.ceil(CONFIG.BLADES.dansui.artCost * 0.5);
           p.ki = Math.min(p.maxKi, p.ki + refund);
-          this.showToast(`${wasMirror ? '明镜' : '逆浪'}未受击，返还 ${refund} 点气力。`, 1.4);
+          this.showToast(`逆浪未受击，返还 ${refund} 点气力。`, 1.4);
         }
       }
       return;
@@ -1003,10 +1043,10 @@ export class SideScrollGame {
       }
     }
 
-    if (this.stage.id === 'shirasagi_ferry' && !this.bossActive && !this.flags.bossEnkyoDefeated) {
+    if (this.stage.id === 'duanfeng_pavilion' && !this.bossActive && !this.flags.bossMasterDefeated) {
       if (p.x >= this.stage.bossTriggerX) {
-        if (!this.flags.enkyoIntroSeen) this.dialogue.startEnkyoIntro(this);
-        else this.beginEnkyoBossFight();
+        if (!this.flags.masterIntroSeen) this.dialogue.startMasterIntro(this);
+        else this.beginMasterBossFight();
       }
     }
 

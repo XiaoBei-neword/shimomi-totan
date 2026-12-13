@@ -92,13 +92,13 @@ export class AudioSystem {
     if (!this.unlocked || !this.ctx || !this.rainGain || !this.rainFilter) return;
     const now = this.ctx.currentTime;
     let rainTarget = 0.055;
-    if (stageId === 'ukoku_ridge' || stageId === 'sumizome_hermitage') rainTarget = 0.14;
+    if (stageId === 'ukoku_ridge') rainTarget = 0.14;
     else if (stageId === 'waterfall_cave') rainTarget = 0.10;
-    else if (stageId === 'rust_bell_hall' || stageId === 'akaro_forge_city') rainTarget = 0.07;
-    else if (stageId === 'shirasagi_ferry') rainTarget = 0.06;
+    else if (stageId === 'rust_bell_hall') rainTarget = 0.07;
+    else if (stageId === 'fenglan_bamboo_ridge' || stageId === 'duanfeng_pavilion') rainTarget = 0.018; // 晴天竹林仅留微风拂叶声，无雨声
 
     const targetFreq = isSetsuna ? 390
-      : (stageId === 'waterfall_cave' ? 720 : (stageId === 'akaro_forge_city' ? 540 : (stageId === 'shirasagi_ferry' ? 1950 : 1480)));
+      : (stageId === 'waterfall_cave' ? 720 : ((stageId === 'fenglan_bamboo_ridge' || stageId === 'duanfeng_pavilion') ? 680 : 1480));
     const targetGain = isSetsuna ? rainTarget * 1.25 : rainTarget;
     this.rainFilter.frequency.setTargetAtTime(targetFreq, now, 0.08);
     this.rainGain.gain.setTargetAtTime(targetGain, now, 0.12);
@@ -157,7 +157,7 @@ export class AudioSystem {
     osc.type = 'sawtooth';
     const baseMap = {
       moran: 1320, sakura: 1560, yoruha: 1480, dansui: 860,
-      zhulong: 720, bailu: 1680, chanshiyu: 1840, wugou: 1960, egui: 680
+      chanshiyu: 1920, shanlan: 520
     };
     const base = baseMap[bladeId] || 1120;
     osc.frequency.setValueAtTime(base * 0.7, now);
@@ -239,23 +239,25 @@ export class AudioSystem {
       o.stop(now + 0.16);
       return;
     }
+    if (bladeId === 'chanshiyu') {
+      this.playChanshiyuSlash(isHeavy ? 3 : 0);
+      return;
+    }
+    if (bladeId === 'shanlan') {
+      this.playShanlanWave(isHeavy ? 0.85 : 0.45);
+      return;
+    }
     const dur = isHeavy ? 0.20 : 0.11;
     let freq = 1650;
     if (bladeId === 'dansui') freq = isHeavy ? 620 : 940;
-    else if (bladeId === 'zhulong' || bladeId === 'egui') freq = isHeavy ? 520 : 780;
-    else if (bladeId === 'bailu' || bladeId === 'wugou') freq = isHeavy ? 2200 : 2900;
-    else if (bladeId === 'chanshiyu') freq = isHeavy ? 2600 : 3400;
     else if (bladeId === 'yoruha') freq = isHeavy ? 2100 : 2800;
     else freq = isHeavy ? 1100 : 1650;
     this._playNoiseBurst(dur, freq, isHeavy ? 0.28 : 0.18);
 
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
-    osc.type = (bladeId === 'yoruha' || bladeId === 'bailu' || bladeId === 'chanshiyu' || bladeId === 'wugou') ? 'sine' : 'triangle';
-    const f0 = bladeId === 'dansui' ? 270
-      : (bladeId === 'zhulong' || bladeId === 'egui' ? 230
-        : (bladeId === 'chanshiyu' || bladeId === 'wugou' ? 1420
-          : (bladeId === 'yoruha' || bladeId === 'bailu' ? 1220 : 480)));
+    osc.type = bladeId === 'yoruha' ? 'sine' : 'triangle';
+    const f0 = bladeId === 'dansui' ? 270 : (bladeId === 'yoruha' ? 1220 : 480);
     osc.frequency.setValueAtTime(f0, now);
     osc.frequency.exponentialRampToValueAtTime(f0 * 0.42, now + dur);
     g.gain.setValueAtTime(isHeavy ? 0.18 : 0.10, now);
@@ -264,6 +266,167 @@ export class AudioSystem {
     g.connect(this.masterGain);
     osc.start(now);
     osc.stop(now + dur + 0.02);
+  }
+
+  // ================= 蝉时雨专属音律音效（清越雨滴金属颤鸣 + 五声音阶蝉响） =================
+  playChanshiyuSlash(step = 0) {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const notes = [1174.66, 1318.51, 1567.98, 1760.0]; // D6 E6 G6 A6 清脆五声竹雨音
+    const f = notes[step % notes.length];
+    this._playNoiseBurst(0.075, 3200, 0.14);
+    [1, 2.01].forEach((mult, idx) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = idx === 0 ? 'sine' : 'triangle';
+      o.frequency.setValueAtTime(f * mult, now);
+      o.frequency.exponentialRampToValueAtTime(f * mult * 0.96, now + 0.18);
+      g.gain.setValueAtTime(idx === 0 ? 0.11 : 0.045, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.20);
+      o.connect(g);
+      g.connect(this.masterGain);
+      o.start(now);
+      o.stop(now + 0.21);
+    });
+  }
+
+  playChanshiyuEcho(idx = 0) {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const scale = [1174.66, 1318.51, 1567.98, 1760.0, 1975.53, 2349.32, 2637.02];
+    const f = scale[idx % scale.length];
+    this._playNoiseBurst(0.055, 3800, 0.12);
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f, now);
+    o.frequency.exponentialRampToValueAtTime(f * 1.03, now + 0.15);
+    g.gain.setValueAtTime(0.12, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    o.connect(g);
+    g.connect(this.masterGain);
+    o.start(now);
+    o.stop(now + 0.23);
+  }
+
+  playChanshiyuPulse() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    this._playNoiseBurst(0.28, 2800, 0.24);
+    // 古寺铜铃泛音 + 蝉翼高频颤振（骤雨震散弹道！）
+    [880, 1318.5, 1760, 2637].forEach((f, i) => {
+      const o = this.ctx.createOscillator();
+      const lfo = this.ctx.createOscillator();
+      const lfoG = this.ctx.createGain();
+      const g = this.ctx.createGain();
+      o.type = i < 2 ? 'triangle' : 'sine';
+      o.frequency.setValueAtTime(f, now);
+      lfo.frequency.value = 18;
+      lfoG.gain.value = f * 0.015;
+      lfo.connect(lfoG);
+      lfoG.connect(o.frequency);
+      g.gain.setValueAtTime(0.11 / (i * 0.5 + 1), now);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.65);
+      o.connect(g);
+      g.connect(this.masterGain);
+      o.start(now);
+      lfo.start(now);
+      o.stop(now + 0.68);
+      lfo.stop(now + 0.68);
+    });
+  }
+
+  // ================= 山岚野太刀专属风暴音效（蓄风 / 裂风波 / 龙卷聚怪 / 耗气重斩） =================
+  playShanlanGather(tier = 1) {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.Q.value = 2.6;
+    flt.frequency.setValueAtTime(240 + tier * 90, now);
+    flt.frequency.exponentialRampToValueAtTime(720 + tier * 220, now + 0.24);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.18 + tier * 0.04, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(this.masterGain);
+    src.start(now);
+    src.stop(now + 0.30);
+
+    const hum = this.ctx.createOscillator();
+    const hg = this.ctx.createGain();
+    hum.type = 'triangle';
+    hum.frequency.setValueAtTime(140 + tier * 42, now);
+    hum.frequency.exponentialRampToValueAtTime(260 + tier * 65, now + 0.22);
+    hg.gain.setValueAtTime(0.11, now);
+    hg.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    hum.connect(hg);
+    hg.connect(this.masterGain);
+    hum.start(now);
+    hum.stop(now + 0.25);
+  }
+
+  playShanlanWave(power = 0.6) {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const dur = 0.22 + power * 0.14;
+    this._playNoiseBurst(dur, 620 + power * 500, 0.24 + power * 0.12);
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(240 + power * 120, now);
+    o.frequency.exponentialRampToValueAtTime(76, now + dur);
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.value = 900;
+    g.gain.setValueAtTime(0.16 + power * 0.10, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    o.connect(flt);
+    flt.connect(g);
+    g.connect(this.masterGain);
+    o.start(now);
+    o.stop(now + dur + 0.02);
+  }
+
+  playShanlanVortex() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.Q.value = 3.2;
+    flt.frequency.setValueAtTime(280, now);
+    flt.frequency.exponentialRampToValueAtTime(1150, now + 0.35);
+    flt.frequency.exponentialRampToValueAtTime(420, now + 0.72);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.28, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(this.masterGain);
+    src.start(now);
+    src.stop(now + 0.78);
+  }
+
+  playShanlanCleave(power = 0.5) {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    this.playShanlanWave(Math.min(1, 0.4 + power * 0.6));
+    const sub = this.ctx.createOscillator();
+    const sg = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(150 + power * 40, now);
+    sub.frequency.exponentialRampToValueAtTime(38, now + 0.34 + power * 0.18);
+    sg.gain.setValueAtTime(0.28 + power * 0.22, now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.38 + power * 0.20);
+    sub.connect(sg);
+    sg.connect(this.masterGain);
+    sub.start(now);
+    sub.stop(now + 0.60);
   }
 
   // 墨染专属击杀音效（落墨破纸 + 清冷空灵圆相钟铃，依 1/2/3 阶递进）

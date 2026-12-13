@@ -19,7 +19,7 @@
         <span class="seal" style="font-size: 28px; padding: 8px 11px;">蝕</span>
         <div>
           <div class="title-main">霜见刀谭</div>
-          <div class="title-sub">横版卷轴版 · 第一章《灰烬与雨》 &amp; 第二章《百炉百鬼》</div>
+          <div class="title-sub">横版卷轴版 · 第一章《灰烬与雨》 &amp; 第二章《风岚听蝉》</div>
           <div class="title-tagline">
             蚀月之下，末代刀守“朔”带着一柄拒绝出鞘的刀，追索十二道失落刀铭。收刀积势，拔刀决死。
           </div>
@@ -28,7 +28,7 @@
 
       <div class="title-menu">
         <button id="btn-title-start" class="jp-btn">拔刀入世（第一章）</button>
-        <button id="btn-title-ch2" class="jp-btn" style="background:#b83227;color:#f2ece0;border-color:#f2ece0;">直入第二章《百炉百鬼》</button>
+        <button id="btn-title-ch2" class="jp-btn" style="background:#3e6e46;color:#f2ece0;border-color:#d8f2d0;">直入第二章《风岚听蝉》</button>
         <button id="btn-title-mv" class="jp-btn dark">赏析开篇 MV</button>
         <button id="btn-title-controls" class="jp-btn dark">操作指南</button>
         <button id="btn-title-fullscreen" class="jp-btn dark">全屏切换 (F11)</button>
@@ -36,7 +36,7 @@
       </div>
 
       <div class="title-foot">
-        A/D 疾跑急刹 · W/空格 跳跃 · W+J 上斩(伪二段跳) · J 四段连斩/拔刀斩 · U 收刀/攒墨 · 1-0 / Q 切换十把名刀 · M 舆图驿传与十二刀谱
+        A/D 疾跑急刹 · W/空格 跳跃 · W+J 上斩 · J 四段斩 · U 收刀/山岚蓄风(接 J/I/K) · 长按 K 山岚耗气重斩 · 1-7 / Q 换刀 · M 舆图
       </div>
 
       <div id="title-controls-modal" class="washi-box">
@@ -48,12 +48,11 @@
           <span class="ctrl-key">A / D</span><span>疾跑与反向急刹（按住 <b>Shift</b> 慢行；收刀移速 +10%）</span>
           <span class="ctrl-key">W / 空格</span><span>可变跳高跳跃；<b>S + 空格</b> 下穿木台</span>
           <span class="ctrl-key">W + J</span><span><b>上斩突进（伪二段跳）</b>：地面或空中向上突进斩击并挑空轻敌</span>
-          <span class="ctrl-key">U</span><span>收刀 / 拔刀切换（积蓄锋意 / 墨水 / 樱魄，受击伤害 +25%）</span>
-          <span class="ctrl-key">J</span><span>拔刀 <b>4 段 18 帧连斩</b> / <b>收刀拔刀斩</b>（满 3 层触发居合）</span>
-          <span class="ctrl-key">K</span><span>重斩（0.5s 前摇，24 伤，正面击碎铁伞僧盾牌）</span>
+          <span class="ctrl-key">K</span><span>重斩破盾（佩【山岚】野太刀时可<b>长按 K 持续耗气换取高风力重斩</b>！）</span>
+          <span class="ctrl-key">U</span><span>收刀积势（佩【山岚】无法入鞘，改为<b>聚岚蓄风</b>，接 <b>J 裂风波 / I 旋风聚怪 / K 崩岳斩</b>！）</span>
           <span class="ctrl-key">L</span><span>翻滚闪避（受击前 0.18s 触发“刹那”子弹时间并刷新上斩）</span>
           <span class="ctrl-key">I</span><span>释放当前佩刀专属刀技</span>
-          <span class="ctrl-key">1–0 / Q</span><span>切换已解锁十把名刀（1藏锋 2断水 3夜刃 4烛龙 5白鹭 6蝉时雨 7无垢 8饿鬼 9墨染 0樱花斩；Q 轮换）</span>
+          <span class="ctrl-key">1–7 / Q</span><span>切换已解锁佩刀（1藏锋 2断水 3夜刃 4蝉时雨 5山岚 6墨染 7樱花斩；Q 轮换）</span>
           <span class="ctrl-key">M</span><span><b>霜见国全境舆图 &amp; 十二名刀录</b>（支持已开放区域一键驿传前往）</span>
           <span class="ctrl-key">E / R</span><span>E 交互对话/神社/拾取 · R 喝金疮药（+40 HP）</span>
           <span class="ctrl-key">Esc / N</span><span>暂停与画面设置 · N 静音 · F11 全屏</span>
@@ -144,7 +143,7 @@
       <div class="hud-bottom-stack">
         <div id="hud-toast"></div>
         <div id="hud-keystrip" class="hud-keystrip">
-          [A/D] 疾跑 · [W/空格] 跳跃 · [W+J] 上斩 · [J] 四段斩/拔刀斩 · [U] 收刀 · [K] 重斩 · [L] 刹那 · [I] 刀技 · [Q/1-0] 换刀 · [M] 舆图驿传
+          [A/D] 疾跑 · [W/空格] 跳跃 · [W+J] 上斩 · [J] 四段斩/拔刀斩 · [U] 收刀/蓄风 · [K] 重斩/长按蓄风 · [L] 刹那 · [I] 刀技 · [Q/1-7] 换刀 · [M] 舆图驿传
         </div>
       </div>
     </div>
@@ -306,7 +305,7 @@
         <div id="ending-stats" class="ending-stats"></div>
         <div id="ending-flags" class="ending-flags"></div>
         <div style="display:flex;justify-content:flex-end;gap:12px;">
-          <button id="btn-ending-ch2" class="jp-btn" style="background:#b83227;color:#f2ece0;border-color:#f2ece0;">踏入第二章 · 百炉百鬼</button>
+          <button id="btn-ending-ch2" class="jp-btn" style="background:#3e6e46;color:#f2ece0;border-color:#d8f2d0;">踏入第二章 · 风岚听蝉</button>
           <button id="btn-ending-restart" class="jp-btn">再入霜见（重新开始）</button>
         </div>
       </div>

@@ -99,7 +99,7 @@ export class AssetStore {
   }
 
   async loadAll() {
-    // 1. 加载全部 9 张外部 16-bit HD 视差背景（第一章 + MV + 第二章三境）
+    // 1. 加载全部外部 16-bit HD 视差背景（第一章 + MV + 第二章晴天武侠竹林双境）
     const bgFiles = {
       title_eclipse: './assets/backgrounds/title_eclipse.jpg',
       mv_blade_hunt: './assets/backgrounds/mv_blade_hunt.jpg',
@@ -107,9 +107,8 @@ export class AssetStore {
       bg_ridge: './assets/backgrounds/bg_ridge.jpg',
       bg_cave: './assets/backgrounds/bg_cave.jpg',
       bg_boss: './assets/backgrounds/bg_boss.jpg',
-      bg_moran_hermitage: './assets/backgrounds/bg_moran_hermitage.jpg',
-      bg_akaro_forge: './assets/backgrounds/bg_akaro_forge.jpg',
-      bg_shirasagi_ferry: './assets/backgrounds/bg_shirasagi_ferry.jpg'
+      bg_fenglan_bamboo: './assets/backgrounds/bg_fenglan_bamboo.jpg',
+      bg_duanfeng_pavilion: './assets/backgrounds/bg_duanfeng_pavilion.jpg'
     };
 
     await Promise.all(
@@ -155,12 +154,14 @@ export class AssetStore {
       })
     );
 
-    // 3b. 加载全部 12 张 Nano Banana 低像素简约战斗特效 PNG（nearest 点对点采样）
+    // 3b. 加载全部 20 张 Nano Banana 低像素简约战斗特效 PNG（nearest 点对点采样）
     const vfxKeys = [
       'vfx_moran_emblem1', 'vfx_moran_emblem2', 'vfx_moran_emblem3',
       'vfx_moran_ribbon', 'vfx_moran_web', 'vfx_sheathe_glint',
       'vfx_sakura_moon', 'vfx_sakura_vortex', 'vfx_sakura_slash',
-      'vfx_dansui_wave', 'vfx_yoruha_burst', 'vfx_cangfeng_slash'
+      'vfx_dansui_wave', 'vfx_yoruha_burst', 'vfx_cangfeng_slash',
+      'vfx_chanshiyu_slash', 'vfx_chanshiyu_echo', 'vfx_chanshiyu_pulse', 'vfx_chanshiyu_rain',
+      'vfx_shanlan_wave', 'vfx_shanlan_vortex', 'vfx_shanlan_cleave', 'vfx_shanlan_charge'
     ];
     await Promise.all(
       vfxKeys.map(async (vk) => {

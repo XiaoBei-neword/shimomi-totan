@@ -332,10 +332,10 @@ export class UIController {
         <!-- 远山墨线剪影 -->
         <path d="M0,56 L14,36 L27,48 L43,22 L59,38 L76,20 L92,37 L100,28 L100,100 L0,100 Z" fill="#1a1f2c" opacity="0.45" />
         <path d="M0,84 Q24,78 48,86 T100,82 L100,100 L0,100 Z" fill="#101826" opacity="0.65" />
-        <!-- 未解锁区域迷雾云团（仅笼罩第三章北境） -->
-        <ellipse cx="56" cy="20" rx="34" ry="14" fill="url(#fogLocked)" />
-        <text x="6" y="10" fill="#a3a8b0" font-size="3.1" opacity="0.58" font-family="serif">第三章 · 樱月古丘与月见天守（未解锁）</text>
-        <text x="6" y="54" fill="#f28238" font-size="3.0" opacity="0.72" font-family="serif">第二章 · 百炉百鬼（已开放）</text>
+        <!-- 未解锁区域迷雾云团（笼罩第三章与终章） -->
+        <ellipse cx="64" cy="22" rx="34" ry="16" fill="url(#fogLocked)" />
+        <text x="6" y="10" fill="#a3a8b0" font-size="3.0" opacity="0.58" font-family="serif">后续章节 · 未解锁迷雾区</text>
+        <text x="6" y="47" fill="#7fd99b" font-size="3.0" opacity="0.85" font-family="serif">第二章 · 风岚竹岗与断风亭（晴天竹海）</text>
         <text x="6" y="94" fill="#d6b667" font-size="3.1" opacity="0.65" font-family="serif">第一章 · 柊町与雨哭岭</text>
         ${linesHtml}
       </svg>`;
@@ -551,11 +551,18 @@ export class UIController {
       }
     }
 
-    e.stance.textContent = p.sheathed ? (p.bladeId === 'moran' ? '收刀攒墨' : '收刀蓄势') : '拔刀';
-    e.stance.classList.toggle('sheathed', p.sheathed);
+    if (p.bladeId === 'shanlan') {
+      e.stance.textContent = p.state === 'shanlanCharge'
+        ? `耗气蓄风 ${Math.round(p.shanlanCharge * 100)}%`
+        : (p.sheathed ? '聚岚蓄风(J/I/K)' : '野太刀 · 扛岚');
+      e.stance.classList.toggle('sheathed', p.sheathed || p.state === 'shanlanCharge');
+    } else {
+      e.stance.textContent = p.sheathed ? (p.bladeId === 'moran' ? '收刀攒墨' : '收刀蓄势') : '拔刀';
+      e.stance.classList.toggle('sheathed', p.sheathed);
+    }
 
-    // 动态渲染全部已解锁佩刀槽位（支持 1-0 共 10 把名刀 + Q 键轮换，绝不溢出）
-    const bladeOrder = ['cangfeng', 'dansui', 'yoruha', 'zhulong', 'bailu', 'chanshiyu', 'wugou', 'egui', 'moran', 'sakura'];
+    // 动态渲染全部已解锁佩刀槽位（紧凑 1-7 键 + Q 键轮换）
+    const bladeOrder = ['cangfeng', 'dansui', 'yoruha', 'chanshiyu', 'shanlan', 'moran', 'sakura'];
     const sig = bladeOrder.map((id) => `${id}:${p.ownedBlades[id] ? 1 : 0}:${p.bladeId === id ? 1 : 0}`).join('|');
     if (e.bladeSlotsWrap && this._lastBladeSlotsSig !== sig) {
       this._lastBladeSlotsSig = sig;
@@ -565,10 +572,9 @@ export class UIController {
           const bd = CONFIG.BLADES[id];
           const owned = !!p.ownedBlades[id];
           const active = p.bladeId === id;
-          const keyLabel = bd.slot === 10 ? '0' : String(bd.slot);
           const borderCol = active ? bd.hexPrimary : '';
           const styleStr = active ? `style="border-color:${borderCol};box-shadow:0 0 8px ${borderCol}66;"` : '';
-          return `<span class="blade-chip ${id}${owned ? ' owned' : ''}${active ? ' active' : ''}" data-hud-blade="${id}" ${styleStr}>${keyLabel} ${bd.name}</span>`;
+          return `<span class="blade-chip ${id}${owned ? ' owned' : ''}${active ? ' active' : ''}" data-hud-blade="${id}" ${styleStr}>${bd.slot} ${bd.name}</span>`;
         }).join('');
       e.bladeSlotsWrap.innerHTML = html;
       e.bladeSlotsWrap.querySelectorAll('[data-hud-blade]').forEach((chip) => {
@@ -612,25 +618,18 @@ export class UIController {
 
   _getObjective(game) {
     const f = game.flags;
+    const p = game.player;
     const stId = game.stage ? game.stage.id : '';
-    if (f.chapter2Unlocked || stId === 'sumizome_hermitage' || stId === 'akaro_forge_city' || stId === 'shirasagi_ferry') {
-      if (f.bossEnkyoDefeated) return '与寒湖跪地的【炎镜】对话，决断第二章终局';
-      if (stId === 'sumizome_hermitage') {
-        return game.player.ownedBlades.moran
-          ? '已得【墨染】，继续向东赴【赤炭炉城】寻火取炉翁'
-          : '与守卷墨童交谈，向东跃上残卷石台取第十一铭【墨染】';
-      }
-      if (stId === 'akaro_forge_city') {
-        if (!f.elderChoiceResolved) return '向右与祖窑长老【火取炉翁】商议炉火大计';
-        return game.player.ownedBlades.zhulong
-          ? '已得【烛龙】，可探东侧百鬼暗桩【饿鬼】或东赴【白鹭渡】'
-          : '击败炉守重甲、跃上高窑取【烛龙】，再向东前往【白鹭渡】';
-      }
-      if (stId === 'shirasagi_ferry') {
-        return '寻齐寒湖三刃（白鹭 / 蝉时雨 / 无垢），踏入湖心红鸟居决战【炎镜】！';
-      }
+    if (f.chapter2Unlocked || stId === 'fenglan_bamboo_ridge' || stId === 'duanfeng_pavilion') {
+      if (f.bossMasterDefeated) return '向断风亭上的【青岚师父】抱拳礼毕，定下第二章刀心';
+      if (stId === 'duanfeng_pavilion') return '与【青岚师父】进行晴空云台三阶段「问风试刃」决战！';
+      if (!f.masterGuidedChanshiyu) return '向右行至竹亭旁，按 [E] 拜访绿袍白刃的【青岚师父】请教指引';
+      if (!p.ownedBlades.chanshiyu) return '向东跃上【听蝉风铃竹台】，按 [E] 领悟第六铭【蝉时雨】';
+      if (!f.masterGuidedShanlan) return '已得【蝉时雨】！返亭畔再访【青岚师父】，求取野太刀【山岚】指引';
+      if (!p.ownedBlades.shanlan) return '向东击败护岗僧、跃上【风岚巨石岗】拔取野太刀【山岚】';
+      return '双刃已齐！前往竹岗最东端石阶按 [E] 登临【断风亭】赴师父问风之约';
     }
-    if (f.bossDefeated) return '与裂钟下的十文字决断终局（或前往柊町西侧山道赴第二章）';
+    if (f.bossDefeated) return '与裂钟下的十文字决断终局（或前往柊町西侧山径赴第二章）';
     if (f.inscriptionResolved) return '前往柊町中街北鸟居按 [E] 进入【锈钟堂】决战十文字';
     if (f.gotInscription) {
       if (!f.gotYoruha) return '可向右击破铁伞僧夺锈钥探瀑布隐洞，或返柊町见千代';
@@ -678,12 +677,9 @@ export class UIController {
       } else if (en.isBoss && en.state === 'stagger') {
         const pt = r.worldToScreen(en.x, en.y - 68, game.camX);
         if (inView(pt.x)) parts.push(`<div class="wlabel-warn stagger" style="left:${pt.x.toFixed(1)}px;top:${pt.y.toFixed(1)}px">破绽！拔刀反击</div>`);
-      } else if ((en.type === 'monk' || en.type === 'furnaceWarden') && en.state === 'guardBroken') {
+      } else if ((en.type === 'monk' || en.type === 'bambooGuardian') && en.state === 'guardBroken') {
         const pt = r.worldToScreen(en.x, en.y - 56, game.camX);
         if (inView(pt.x)) parts.push(`<div class="wlabel-warn stagger" style="left:${pt.x.toFixed(1)}px;top:${pt.y.toFixed(1)}px">已破防</div>`);
-      } else if (en.frozenTimer > 0) {
-        const pt = r.worldToScreen(en.x, en.y - en.height - 16, game.camX);
-        if (inView(pt.x)) parts.push(`<div class="wlabel-warn" style="left:${pt.x.toFixed(1)}px;top:${pt.y.toFixed(1)}px;background:#244a6e;border-color:#c2ecff;">寒霜冻结</div>`);
       }
     }
 
@@ -868,8 +864,8 @@ export class UIController {
       }
     );
 
-    // 2. 佩刀锻造（支持全部十把可玩佩刀！）
-    const forgeList = addSection('火取锻刀（刀魄稀缺，请斟酌取舍）');
+    // 2. 佩刀锻造（支持全部已获可玩佩刀！）
+    const forgeList = addSection('火取锻刀 / 砥石淬锋（刀魄稀缺，请斟酌取舍）');
     Object.keys(CONFIG.BLADES).forEach((bid) => {
       if (!game.player.ownedBlades[bid]) return;
       const b = CONFIG.BLADES[bid];
@@ -885,9 +881,9 @@ export class UIController {
       if (bid === 'dansui' && game.flags.rescuedApprentice) {
         baseCopper = Math.max(0, baseCopper - econ.APPRENTICE_DANSUI_DISCOUNT);
         extraNote = '（救学徒优惠 -20 铜钱）';
-      } else if (bid === 'zhulong' && game.flags.protectedHearth) {
-        baseCopper = Math.max(0, baseCopper - 20);
-        extraNote = '（护祖炉优惠 -20 铜钱）';
+      } else if ((bid === 'chanshiyu' || bid === 'shanlan') && game.flags.masterGuidedShanlan) {
+        baseCopper = Math.max(0, baseCopper - 15);
+        extraNote = '（青岚师父砥砺优惠 -15 铜钱）';
       }
       const finalCopper = this._getDiscountedCopper(baseCopper, game);
       const needSoul = costSpec.soul;
@@ -996,8 +992,8 @@ export class UIController {
 
     const flagSummary = isChapterTwo
       ? [
-        `赤炭祖炉：${f.protectedHearth ? '护住火脉' : (f.seizedDemonIron ? '强夺妖铁' : '未经')}`,
-        `第二章终局：${choice === 'shoulu' ? '守炉护铭' : (choice === 'fenshi' ? '焚誓破执' : '吞火鬼主')}`,
+        `青岚师父指引：${f.masterGuidedShanlan ? '已承双刃指引' : (f.masterGuidedChanshiyu ? '已承蝉时雨指引' : '未拜访')}`,
+        `第二章刀心：${choice === 'tingchan' ? '听蝉守静' : (choice === 'yulan' ? '驭岚破阵' : '孤刃问天')}`,
         `持有佩刀：${CONFIG.BLADE_CODEX.filter((c) => !!game.player.ownedBlades[c.id]).map((c) => c.name).join(' / ')}`
       ]
       : [

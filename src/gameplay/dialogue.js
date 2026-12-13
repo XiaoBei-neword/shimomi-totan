@@ -135,120 +135,84 @@ export class DialogueSystem {
     if (id === 'npc_xiaoling') return this.talkXiaoling(game);
     if (id === 'npc_tokuro') return this.talkTokuro(game);
     if (id === 'event_apprentice') return this.eventApprentice(game);
-    if (id === 'npc_painter') return this.talkPainter(game);
-    if (id === 'npc_elder') return this.talkElder(game);
-    if (id === 'npc_ferryman') return this.talkFerryman(game);
+    if (id === 'npc_master') return this.talkMaster(game);
   }
 
-  // ================= 第二章 NPC：墨童 / 火取炉翁 / 渡船老翁 =================
-  talkPainter(game) {
+  // ================= 第二章核心 NPC：青岚师父（拜访请教 -> 指引【蝉时雨】与野太刀【山岚】） =================
+  talkMaster(game) {
     const f = game.flags;
-    if (!f.metPainter) {
-      f.metPainter = true;
-      this.start([
-        {
-          speaker: '墨童', role: '墨染旧庵守卷人', seal: '墨', portrait: 'saku',
-          text: '来者可是柊町出来的末代刀守？\n昨夜锈钟响过之后，山北的墨池就开始自己翻涌。师父临终前把第十一铭【墨染】封在东边残卷石台上，说要等一个不靠蛮力砍人的武士。'
-        },
-        {
-          speaker: '墨童', role: '墨染旧庵守卷人', seal: '墨', portrait: 'saku',
-          text: '往东穿过旧庵便是【赤炭炉城】，再往东则是【白鹭渡寒湖】。百鬼刀会的炉魁【炎镜】已经劫走了火取古窑半数刀铭。\n对了——头顶竹架高台藏着一枚前人遗留的【刀魄】，用 W+J 上斩突进即可跃上去取。'
-        }
-      ]);
-      return;
-    }
-    this.start([{
-      speaker: '墨童', role: '墨染旧庵守卷人', seal: '墨', portrait: 'saku',
-      text: game.player.ownedBlades.moran
-        ? '【墨染】已经认你为主了。按 U 键研墨比寻常名刀快得多，出刀零震动，正是以静制躁的利器。继续向东前往【赤炭炉城】寻火取炉翁吧。'
-        : '东侧高石台上便是第十一铭【墨染】，跃上去按 E 即可听刀取刃。'
-    }]);
-  }
-
-  talkElder(game) {
-    const f = game.flags;
+    const p = game.player;
     const ch1Echo = f.endingChoice === 'duan'
-      ? '听说你在锈钟堂斩碎了无锋雏形。痛快！刀本不该沦为幕府抹杀记忆的工具。'
+      ? '你在锈钟堂斩碎无锋雏形一事，山风早已吹到了竹岗。敢断旧执，好胆色。'
       : (f.endingChoice === 'ye'
-        ? '你身上缠着无锋雏形的寒气……年轻人，别真把自己活成了第二个十文字。'
-        : '听说你将十文字押回柊町受审，没有让血债一笔勾销。火取一门敬重肯背负记忆的刀守。');
+        ? '你袖中带着无锋雏形的冷意……越是手握利刃，越该来晴竹里静一静心。'
+        : '你没有在锈钟堂杀绝十文字，而是守住了刀铭最后的余温。一刀斋若有知，也会欣慰。');
 
-    if (!f.elderChoiceResolved) {
+    // 第 1 次拜访：授予【蝉时雨】指引
+    if (!f.masterGuidedChanshiyu) {
+      f.masterGuidedChanshiyu = true;
       this.start([
         {
-          speaker: '火取炉翁', role: '赤炭炉城祖窑长老', seal: '炉', portrait: 'chiyo',
-          text: `千代的徒弟带信到了。${ch1Echo}\n可惜来迟了一步——百鬼刀会的首席炉魁【炎镜】昨夜率兵突袭外窑，抢走了半炉妖铁，还把祖刃【烛龙】困在高窑之上！`
+          speaker: '青岚师父', role: '风岚竹岗隐师', seal: '师', portrait: 'saku',
+          text: `朔，你总算踏进这片晴日竹海了。${ch1Echo}\n一路苦战至此，你的刀势虽利，却还缺两样东西——一曰「听拍之耳」，二曰「驭风之腕」。`
         },
         {
-          speaker: '火取炉翁', role: '赤炭炉城祖窑长老', seal: '炉', portrait: 'chiyo',
-          text: '外窑现在还有一口将熄的祖火炉心，东边暗桩也堆着百鬼抢来的妖铁银袋。老朽腿脚不便，年轻人，你打算先替火取一门怎么做？'
+          speaker: '青岚师父', role: '风岚竹岗隐师', seal: '师', portrait: 'saku',
+          text: '顺竹径向东跃上【听蝉风铃竹台】，第六铭【蝉时雨】便悬在风铃之下。\n晴日无雨，却有蝉声如骤雨。先去寻得【蝉时雨】听清它的拍子，再回亭畔来找为师——届时我再指引你去拔第二把重刃。'
         }
       ], [
-        {
-          label: '1. 【护炉火】先稳住祖窑火脉（名望 +10，烛龙锻造减 20 铜钱）',
-          action: (g) => {
-            g.flags.elderChoiceResolved = true;
-            g.flags.protectedHearth = true;
-            g.addFame(10);
-            this.start([{
-              speaker: '火取炉翁', role: '赤炭炉城祖窑长老', seal: '炉', portrait: 'chiyo',
-              text: '好！有你守住风箱，祖火就不会绝！\n往东击溃守在炉下的【炉守重甲】，跃上高窑石台恭请祖刃【烛龙】吧——它专克铁盾与炎镜！若需补药锻刀，老朽随时为你开炉。'
-            }], null, () => {
-              g.showToast('护住祖窑火脉：名望 +10，烛龙锻造优惠 -20 铜钱！', 3.2);
-            });
-          }
-        },
-        {
-          label: '2. 【夺妖铁】趁乱抄走百鬼运铁钱囊（铜钱 +50、刀魄 +1、名望 -10）',
-          action: (g) => {
-            g.flags.elderChoiceResolved = true;
-            g.flags.seizedDemonIron = true;
-            g.addCopper(50);
-            g.addSoul(1);
-            g.addFame(-10);
-            this.start([{
-              speaker: '火取炉翁', role: '赤炭炉城祖窑长老', seal: '炉', portrait: 'chiyo',
-              text: '……你竟先去抢妖铁？外窑凉了半截，老朽也没力气拦你。\n东面暗桩锁着百鬼诅刃【饿鬼】，你这股狠劲倒是很合它胃口。炉铺仍开着，铜钱够了便来锻吧。'
-            }], null, () => {
-              g.showToast('强夺百鬼妖铁：铜钱 +50、刀魄 +1、名望 -10。', 3.2);
-            });
-          }
-        }
+        { label: '1. 谢师父指点，这就东去【听蝉风铃竹台】', action: (g) => g.showToast('获青岚师父指引：向东跃上听蝉风铃竹台，领悟第六铭【蝉时雨】！', 4.0) },
+        { label: '2. 请师父开炉整备（购药 / 锻刀升级 / 请教心法）', action: (g) => g.ui.openShop(g) }
       ]);
       return;
     }
 
-    this.start([{
-      speaker: '火取炉翁', role: '赤炭炉城祖窑长老', seal: '炉', portrait: 'chiyo',
-      text: '炉魁【炎镜】正盘踞在最东方的【白鹭渡寒湖】红鸟居后。他一手赤焰、一手寒镜，极难对付——先在城中取【烛龙】或【饿鬼】，再去白鹭渡寻齐【白鹭 / 蝉时雨 / 无垢】，胜算便大得多。'
-    }], [
-      { label: '1. 打开火取祖炉锻铺（购药 / 锻造全部佩刀 / 卖素材 / 打听情报）', action: (g) => g.ui.openShop(g) },
-      { label: '2. 告辞，继续前行', action: () => {} }
-    ]);
-  }
-
-  talkFerryman(game) {
-    const f = game.flags;
-    if (!f.metFerryman) {
-      f.metFerryman = true;
+    // 第 2 次拜访（已得蝉时雨，尚未得山岚指引）：授予野太刀【山岚】指引 + 开放断风亭！
+    if (p.ownedBlades.chanshiyu && !f.masterGuidedShanlan) {
+      f.masterGuidedShanlan = true;
+      f.duanfengUnlocked = true;
       this.start([
         {
-          speaker: '渡船老翁', role: '白鹭寒湖守渡人', seal: '渡', portrait: 'tokuro',
-          text: '蚀月再临，寒湖结冰，船已经六十年没开过了。\n当年柊一刀斋与十文字在这片湖心立誓之时，我就在岸边摇橹。可誓言比冰薄，一踩就裂。'
+          speaker: '青岚师父', role: '风岚竹岗隐师', seal: '师', portrait: 'saku',
+          text: '听见你腰间【蝉时雨】的清响了——四击回气，一记【骤雨】更能震碎漫天飞矢。你悟得很快。'
         },
         {
-          speaker: '渡船老翁', role: '白鹭寒湖守渡人', seal: '渡', portrait: 'tokuro',
-          text: '前面寒汀石台供着【白鹭】，东边枯禅钟楼挂着【蝉时雨】，雾镜台沉着【无垢】——三刃皆能克制湖心红鸟居后的【百鬼炉魁 · 炎镜】。\n尤其是【无垢】的刀技“明镜”，连炎镜的不可挡红刺都能原样弹碎！去吧，别让寒湖再被炉灰填满。'
+          speaker: '青岚师父', role: '风岚竹岗隐师', seal: '师', portrait: 'saku',
+          text: '既已听懂轻音，便去东侧【风岚巨石岗】拔起第九铭野太刀【山岚】吧！记牢为师的口诀：\n「山岚乃野太刀，无法入鞘。按【U】蓄风绕身，接【J】发裂风波、接【I】起龙卷聚怪、接【K】施山岚崩岳；平时【长按 K】更能耗气换取破山重斩风力！」'
+        },
+        {
+          speaker: '青岚师父', role: '风岚竹岗隐师', seal: '师', portrait: 'saku',
+          text: '拔起【山岚】后，便由竹岗最东端石阶踏上【断风亭 · 听竹台】。为师将在云台之上，以「问风试刃」考校你这两把新刀！'
         }
+      ], [
+        { label: '1. 谨记师父口诀，这就东去拔取【山岚】！', action: (g) => g.showToast('获师父二阶指引！向东击败护岗僧，于风岚巨石岗拔取野太刀【山岚】！', 4.4) },
+        { label: '2. 先行购药 / 锻造佩刀', action: (g) => g.ui.openShop(g) }
       ]);
       return;
     }
+
+    // 若尚未拿到蝉时雨再次拜访：提醒位置并提供补给
+    if (!p.ownedBlades.chanshiyu) {
+      this.start([{
+        speaker: '青岚师父', role: '风岚竹岗隐师', seal: '师', portrait: 'saku',
+        text: '晴竹风轻，莫要心急。向东跃上【听蝉风铃竹台】领悟【蝉时雨】后，再来亭畔见我；若缺金疮药或需淬炼佩刀，此处亦可整备。'
+      }], [
+        { label: '1. 打开竹岗补给与锻刀', action: (g) => g.ui.openShop(g) },
+        { label: '2. 告辞，前往寻刀', action: () => {} }
+      ]);
+      return;
+    }
+
+    // 已得二阶指引：随时可前往断风亭或锻刀
     this.start([{
-      speaker: '渡船老翁', role: '白鹭寒湖守渡人', seal: '渡', portrait: 'tokuro',
-      text: f.bossEnkyoDefeated
-        ? '寒湖的风终于清静了。待到第三章樱月升起，我再替你摇最后一趟船。'
-        : '湖心红鸟居前还有一座小祠可随时休整。备好【白鹭 / 蝉时雨 / 无垢】，再踏入鸟居与炎镜决战吧。'
-    }]);
+      speaker: '青岚师父', role: '风岚竹岗隐师', seal: '师', portrait: 'saku',
+      text: p.ownedBlades.shanlan
+        ? '【蝉时雨】与野太刀【山岚】皆已随你心意。去最东端石阶步入【断风亭 · 听竹台】吧，为师在晴空云台候你问风试刃！'
+        : '向东穿过竹径、击破护岗僧后跃上【风岚巨石岗】，便可拔取野太刀【山岚】。切记长按 K 耗气蓄力与 U 蓄风接 J/I/K 三变之法。'
+    }], [
+      { label: '1. 打开竹岗补给与锻刀', action: (g) => g.ui.openShop(g) },
+      { label: '2. 拜别师父', action: () => {} }
+    ]);
   }
 
   talkChiyo(game) {
@@ -721,145 +685,91 @@ export class DialogueSystem {
       return;
     }
 
-    // ================= 第二章交互点与名刀解锁 =================
+    // ================= 第二章《风岚听蝉》交互点：仅解锁【蝉时雨】与【山岚】 =================
     if (it.kind === 'hiddenSoulCh2') {
       if (f.gotHiddenSoulCh2) {
-        this.start([{ speaker: '悬空画架', role: '墨染旧庵', seal: '魄', portrait: 'saku', text: '竹台上的残卷已空，只余松烟墨香。' }]);
+        this.start([{ speaker: '晴岚石阶', role: '风岚竹岗', seal: '魄', portrait: 'saku', text: '青苔石龛已空，只剩日光斑驳洒在竹叶上。' }]);
         return;
       }
       f.gotHiddenSoulCh2 = true;
       game.addSoul(1);
       game.audio.playWindChime();
       this.start([{
-        speaker: '听刀 · 墨池残卷', role: '拾得刀魄', seal: '魄', portrait: 'saku',
-        text: '你在旧画架的砚台旁拾得一枚漆黑如玉的【刀魄 ×1】。\n墨香深处传来低语：“无声之刃，斩尽喧嚣。”'
+        speaker: '听刀 · 晴岚石阶', role: '拾得刀魄', seal: '魄', portrait: 'saku',
+        text: '你在竹阶石缝中拾得一枚清润温热的【刀魄 ×1】。\n风过竹梢低语：“重刃驭岚，轻刃听蝉，两极相济方成大家。”'
       }], null, (g) => g.showToast('获得第二章隐匿【刀魄 ×1】！', 3.0));
-      return;
-    }
-
-    if (it.kind === 'moranAltar') {
-      if (game.player.ownedBlades.moran) {
-        this.start([{ speaker: '残卷墨池刀台', role: '第十一铭 · 墨染', seal: '墨', portrait: 'blade_moran', text: '黑池如镜，【墨染】已随你入世。' }]);
-        return;
-      }
-      game.player.ownedBlades.moran = true;
-      game.combat.switchBlade(game, 'moran');
-      game.audio.playMoranKill(3);
-      this.start([
-        {
-          speaker: '墨染（刀语）', role: '新得名刀 · 水墨丝带（零屏震）', seal: '墨', portrait: 'blade_moran',
-          text: '“研墨莫急，留白处自有锋芒。\n按 U 键蓄墨最快，出刀零震动；W+J 化作笔直墨线，拔刀十道直墨瞬息落卷。”'
-        }
-      ], null, (g) => {
-        this.triggerBladeVoice(g, 'sheathe', 'moran');
-        g.showToast('剧情解锁第十一铭【墨染】（按 9 或 Q 切换）！', 4.0);
-      });
-      return;
-    }
-
-    if (it.kind === 'zhulongAltar') {
-      if (game.player.ownedBlades.zhulong) {
-        this.start([{ speaker: '祖窑熔火台', role: '第四铭 · 烛龙', seal: '烛', portrait: 'blade_zhulong', text: '炉膛余烬犹温，【烛龙】已在你腰间低鸣。' }]);
-        return;
-      }
-      game.player.ownedBlades.zhulong = true;
-      game.combat.switchBlade(game, 'zhulong');
-      game.audio.playBossPhase();
-      this.start([
-        {
-          speaker: '烛龙（刀语）', role: '新得名刀 · 火焰 / 蓄力破甲', seal: '烛', portrait: 'blade_zhulong',
-          text: '“炉炭未冷，留一口真火在鞘中。\n拔刀裂地起三柱熔岩，刀技【焚昼】化火环融盾——这便是火取一门最后的骨气！”'
-        }
-      ], null, (g) => {
-        this.triggerBladeVoice(g, 'sheathe', 'zhulong');
-        g.showToast('获得第四铭【烛龙】（按 4 或 Q 切换）：熔岩破盾 + 灼烧引爆！', 4.2);
-      });
-      return;
-    }
-
-    if (it.kind === 'eguiAltar') {
-      if (game.player.ownedBlades.egui) {
-        this.start([{ speaker: '百鬼暗桩血匣', role: '第八铭 · 饿鬼', seal: '饿', portrait: 'blade_egui', text: '铁链已断，血匣空荡荡的，只剩铁锈味。' }]);
-        return;
-      }
-      this.start([
-        {
-          speaker: '饿鬼（刀语）', role: '百鬼诅刃 · 以伤换血', seal: '饿', portrait: 'blade_egui',
-          text: '“嘿嘿……终于有活人摸到暗桩来了！把我从铁链里放出来吧——\n只要一点血，我替你把前面那些铁壳子连魂带铭嚼得干干净净！”'
-        }
-      ], [
-        {
-          label: '1. 滴血立契，收服【饿鬼】（解锁饿鬼，命中吸血 + 吞铭斩杀回血）',
-          action: (g) => {
-            g.player.ownedBlades.egui = true;
-            g.flags.gotEgui = true;
-            g.combat.switchBlade(g, 'egui');
-            g.audio.playBossPhase();
-            this.triggerBladeVoice(g, 'sheathe', 'egui');
-            g.showToast('获得第八铭【饿鬼】（按 8 或 Q 切换）：命中吸血 + 血祭狂斩！', 4.2);
-          }
-        },
-        { label: '2. 暂不触碰诅刃', action: () => {} }
-      ]);
-      return;
-    }
-
-    if (it.kind === 'bailuAltar') {
-      if (game.player.ownedBlades.bailu) {
-        this.start([{ speaker: '寒汀冰石台', role: '第五铭 · 白鹭', seal: '鹭', portrait: 'blade_bailu', text: '冰面映出半轮白月，【白鹭】已在你手。' }]);
-        return;
-      }
-      game.player.ownedBlades.bailu = true;
-      game.combat.switchBlade(game, 'bailu');
-      game.audio.playWindChime();
-      this.start([{
-        speaker: '白鹭（刀语）', role: '新得名刀 · 寒霜 / 中距牵制', seal: '鹭', portrait: 'blade_bailu',
-        text: '“孤鹭立寒汀，雪落原无声。\n拔刀化三道冰羽封敌，刀技【雪落无声】后撤凝霜镜——切莫与躁火硬拼。”'
-      }], null, (g) => {
-        this.triggerBladeVoice(g, 'sheathe', 'bailu');
-        g.showToast('获得第五铭【白鹭】（按 5 或 Q 切换）：冰羽冻结 + 霜镜冰爆！', 4.2);
-      });
       return;
     }
 
     if (it.kind === 'chanshiyuAltar') {
       if (game.player.ownedBlades.chanshiyu) {
-        this.start([{ speaker: '枯禅风铃台', role: '第六铭 · 蝉时雨', seal: '蝉', portrait: 'blade_chanshiyu', text: '铜铃随寒风轻颤，余响不绝。' }]);
+        this.start([{ speaker: '听蝉风铃竹台', role: '第六铭 · 蝉时雨', seal: '蝉', portrait: 'blade_chanshiyu', text: '晴风穿竹，铜铃清鸣不绝。【蝉时雨】已在你腰间。' }]);
+        return;
+      }
+      if (!f.masterGuidedChanshiyu) {
+        this.start([{
+          speaker: '听蝉风铃竹台', role: '需先拜访师父', seal: '蝉', portrait: 'blade_chanshiyu',
+          text: '竹梢铜铃悬于晴空之下，刃身却寂然无声——似须先向西侧亭畔的【青岚师父】拜访请教听风心法，方可唤醒此刀。'
+        }]);
         return;
       }
       game.player.ownedBlades.chanshiyu = true;
       game.combat.switchBlade(game, 'chanshiyu');
-      game.audio.playWindChime();
+      game.audio.playChanshiyuPulse();
       this.start([{
-        speaker: '蝉时雨（刀语）', role: '新得名刀 · 音律 / 高频连段', seal: '蝉', portrait: 'blade_chanshiyu',
-        text: '“夏蝉嘶止时，骤雨便落在檐下。\n出刀极快，四连必生余响回气；刀技【骤雨】一响便能震碎全场箭矢与寒冰！”'
+        speaker: '蝉时雨（刀语）', role: '新得名刀 · 音律 / 疾雨连斩', seal: '蝉', portrait: 'blade_chanshiyu',
+        text: '“晴竹风止时，夏蝉第一声便落在刃上。\n四连必生余响回气，刀技【骤雨】声波环能震碎一切飞矢与竹针！”'
       }], null, (g) => {
         this.triggerBladeVoice(g, 'sheathe', 'chanshiyu');
-        g.showToast('获得第六铭【蝉时雨】（按 6 或 Q 切换）：极速连斩 + 骤雨清弹！', 4.2);
+        g.showToast('获得第六铭【蝉时雨】（按 4 或 Q 切换）！快返西侧亭畔再访【青岚师父】，求取野太刀【山岚】指引！', 4.8);
       });
       return;
     }
 
-    if (it.kind === 'wugouAltar') {
-      if (game.player.ownedBlades.wugou) {
-        this.start([{ speaker: '雾镜净石台', role: '第七铭 · 无垢', seal: '镜', portrait: 'blade_wugou', text: '古镜澄澈无尘，映出你沉静的眉眼。' }]);
+    if (it.kind === 'shanlanAltar') {
+      if (game.player.ownedBlades.shanlan) {
+        this.start([{ speaker: '风岚巨石岗', role: '第九铭 · 山岚', seal: '岚', portrait: 'blade_shanlan', text: '巨石上的长刀裂痕犹在，野太刀【山岚】已随你迎风出山。' }]);
         return;
       }
-      game.player.ownedBlades.wugou = true;
-      game.combat.switchBlade(game, 'wugou');
-      game.audio.playWindChime();
-      this.start([{
-        speaker: '无垢（刀语）', role: '新得名刀 · 镜面 / 绝对弹反', seal: '镜', portrait: 'blade_wugou',
-        text: '“镜面无尘，方能照见来锋。\n拔刀斩双倍奉还飞行弹道；刀技【明镜】连不可挡红刺亦能弹碎并令强敌失衡！”'
-      }], null, (g) => {
-        this.triggerBladeVoice(g, 'sheathe', 'wugou');
-        g.showToast('获得第七铭【无垢】（按 7 或 Q 切换）：绝对镜反 + 弹道奉还！', 4.2);
+      if (!f.masterGuidedShanlan) {
+        this.start([{
+          speaker: '风岚巨石岗', role: '野太刀封印未开', seal: '岚', portrait: 'blade_shanlan',
+          text: '一柄极长的野太刀斜插在青苔巨石中，重如山岳纹丝不动。\n（先领悟【蝉时雨】并回亭畔拜访【青岚师父】，习得「蓄风与耗气重斩」心法后方可拔起！）'
+        }]);
+        return;
+      }
+      game.player.ownedBlades.shanlan = true;
+      f.duanfengUnlocked = true;
+      game.combat.switchBlade(game, 'shanlan');
+      game.audio.playShanlanVortex();
+      this.start([
+        {
+          speaker: '山岚（刀语）', role: '新得名刀 · 野太刀 / 蓄风三变', seal: '岚', portrait: 'blade_shanlan',
+          text: '“野太刀不入鞘，只以肩扛山风！\n按【U】聚岚蓄风：接【J】发裂风波、接【I】起像素龙卷强力聚怪、接【K】施山岚崩岳斩；平时【长按 K】更能持续耗气换取破山重斩风力！”'
+        }
+      ], null, (g) => {
+        this.triggerBladeVoice(g, 'sheathe', 'shanlan');
+        g.showToast('拔得第九铭野太刀【山岚】（按 5 或 Q 切换）！前往最东端石阶步入【断风亭】赴师父之约！', 4.8);
       });
       return;
     }
 
-    if (it.kind === 'enkyoAftermath') {
-      this.startEnkyoEndingChoice(game);
+    if (it.kind === 'duanfengGate') {
+      if (!f.duanfengUnlocked && !game.player.ownedBlades.shanlan) {
+        this.start([{
+          speaker: '断风亭石阶', role: '通往第二章 Boss 战', seal: '亭', portrait: 'saku',
+          text: '晴空云台就在竹林石阶尽头，山风凛冽。\n请先拜访亭畔的【青岚师父】，依次领悟【蝉时雨】与野太刀【山岚】后，再登亭赴「问风试刃」之约。'
+        }]);
+        return;
+      }
+      game.audio.playShanlanGather(2);
+      game.loadStage('duanfeng_pavilion', 110, CONFIG.GROUND_Y);
+      game.showToast('登临【断风亭 · 听竹台】——青岚师父已在云台相候！', 2.8);
+      return;
+    }
+
+    if (it.kind === 'masterAftermath') {
+      this.startMasterEndingChoice(game);
     }
   }
 
@@ -974,102 +884,99 @@ export class DialogueSystem {
     else habitLine = `【刀之记忆】你以连绵锋芒劈开灰烬与雨幕。${favName}记住了你毫不退缩的步履。`;
 
     if (echoLines.length > 0) parts.push(`\n${echoLines.join('\n')}`);
-    parts.push(`\n${habitLine}\n\n——《霜见刀谭》第一章【灰烬与雨】完。点击下方按钮可立即携全部佩刀与抉择踏入第二章《百炉百鬼》！`);
+    parts.push(`\n${habitLine}\n\n——《霜见刀谭》第一章【灰烬与雨】完。点击下方按钮可立即携全部佩刀与抉择踏入第二章《风岚听蝉》！`);
 
     return { title: '第一章 · 完', seal: res.seal, sub: res.sub, body: parts.join('\n'), favBladeName: favName, isChapterTwo: false };
   }
 
-  // ================= 第二章 Boss：百鬼炉魁 · 炎镜 开场与终局抉择 =================
-  startEnkyoIntro(game) {
-    game.flags.enkyoIntroSeen = true;
+  // ================= 第二章 Boss：青岚师父 · 问风试刃（断风亭云台三阶段切磋） =================
+  startMasterIntro(game) {
+    game.flags.masterIntroSeen = true;
     this.start([
       {
-        speaker: '百鬼炉魁 · 炎镜', role: '百鬼刀会首席铸师', seal: '炎', portrait: 'tenmonji',
-        text: '踏过赤炭炉城、还集齐了寒湖诸刃……你就是掀翻了锈钟堂的末代刀守“朔”？\n好极了！十文字那蠢货想用“无锋”捂住所有刀的嘴，真是暴殄天物。'
+        speaker: '青岚师父', role: '断风亭 · 听竹云台', seal: '师', portrait: 'saku',
+        text: '晴日穿竹，云海无澜。你带着【蝉时雨】与野太刀【山岚】走上断风亭了。'
       },
       {
-        speaker: '百鬼炉魁 · 炎镜', role: '百鬼刀会首席铸师', seal: '炎', portrait: 'tenmonji',
-        text: '刀生来就是要择主、要烧灼、要映出人心最滚烫的贪念！\n左手寒镜映雪，右手祖焰焚炉——拔出你新得的名刀，让我听听它们在你手里够不够响！'
+        speaker: '青岚师父', role: '断风亭 · 听竹云台', seal: '师', portrait: 'saku',
+        text: '前方的赤炭炉城与白鹭寒湖皆非善地。若连为师这把白刃的「晴风三式」都过不去，便绝无资格北上问鼎无锋！\n出招吧，朔——让为师亲眼看看，你究竟听懂了几分蝉雨、又扛得动几分山岚！'
       }
     ], null, (g) => {
-      g.beginEnkyoBossFight();
+      g.beginMasterBossFight();
     });
   }
 
-  startEnkyoEndingChoice(game) {
+  startMasterEndingChoice(game) {
     const pagesArr = [
       {
-        speaker: '百鬼炉魁 · 炎镜', role: '双刃碎裂，跪伏冰湖', seal: '炎', portrait: 'tenmonji',
-        text: '哈……咳咳……连冰火双镜都挡不住你的居合。\n可笑啊……我窃火取祖焰铸镜，不过是想在无锋落下前，先替天下妖刀争一条活路。'
+        speaker: '青岚师父', role: '收白刃，抱拳微笑', seal: '师', portrait: 'saku',
+        text: '好！好一式晴空断风！\n这一仗，蝉时雨的疾拍你听准了，山岚野太刀的蓄风与耗气重斩你也握稳了——为师可以放心放你下山。'
       },
       {
-        speaker: '百鬼炉魁 · 炎镜', role: '双刃碎裂，跪伏冰湖', seal: '炎', portrait: 'tenmonji',
-        text: '我怀里这枚【炎镜炉心】连着北方月见天守的无锋总炉。如今十道刀铭你已得其八，这团火该怎么烧，轮到你说了算——'
+        speaker: '青岚师父', role: '断风亭云台', seal: '师', portrait: 'saku',
+        text: '北方的赤炭炉城、白鹭寒湖与月见天守正暗流汹涌。临行之前，告诉为师——经此晴竹一战，你将以何种刀心继续北行？'
       }
     ];
-    if (game.player.ownedBlades.zhulong) {
+    if (game.player.ownedBlades.chanshiyu) {
       pagesArr.push({
-        speaker: '烛龙（刀语）', role: '火取祖刃', seal: '烛', portrait: 'blade_zhulong',
-        text: '“把祖火还给火取古窑吧。炉火是用来替人记名的，不是拿来烧城的。”'
+        speaker: '蝉时雨（刀语）', role: '竹岗音刃', seal: '蝉', portrait: 'blade_chanshiyu',
+        text: '“心若无噪，晴竹万里皆可闻蝉。莫让杀意盖过了刀音。”'
       });
     }
-    if (game.player.ownedBlades.egui) {
+    if (game.player.ownedBlades.shanlan) {
       pagesArr.push({
-        speaker: '饿鬼（刀语）', role: '百鬼诅刃', seal: '饿', portrait: 'blade_egui',
-        text: '“吞下去！吞了这枚炉心，百鬼刀会八百妖刀全听你号令，连幕府天守也挡不住你！”'
+        speaker: '山岚（刀语）', role: '野太刀', seal: '岚', portrait: 'blade_shanlan',
+        text: '“何必绕路？肩扛山岚，风所至处，无论幕府还是百鬼皆一斩破之！”'
       });
     }
     pagesArr.push({
-      speaker: '白鹭寒湖 · 第二章终局抉择', role: '决定百炉与百鬼的归宿', seal: '决', portrait: 'saku',
-      text: '冰湖上的红鸟居在蚀月下泛着微光。赤炭祖火与百鬼妖焰在你掌心交缠——'
+      speaker: '断风亭 · 第二章抉择', role: '立下北上刀心', seal: '决', portrait: 'saku',
+      text: '晴日柔光照亮青绿竹海，山风拂动师父的绿袍与长发。你的答案将铭记于双刀之中——'
     });
 
     this.start(pagesArr, [
-      { label: '1. 【守炉 · 护铭】将炎镜炉心交还火取炉翁，重燃护铭祖炉', action: (g) => g.finishChapterTwo('shoulu') },
-      { label: '2. 【焚誓 · 破执】以寒湖冰水彻底浇熄炉心，断绝幕府与百鬼两派之争', action: (g) => g.finishChapterTwo('fenshi') },
-      { label: '3. 【吞火 · 鬼主】纳炎镜炉心入刃，执掌百鬼刀会直逼月见天守', action: (g) => g.finishChapterTwo('tunhuo') }
+      { label: '1. 【听蝉 · 守静】以静制动，携师父所传听风心法寻齐余下名刀', action: (g) => g.finishChapterTwo('tingchan') },
+      { label: '2. 【驭岚 · 破阵】肩扛山岚野太刀，正面劈开赤炭炉城与幕府封锁', action: (g) => g.finishChapterTwo('yulan') },
+      { label: '3. 【孤刃 · 问天】拜别师门不借任何势力，以己身之刃直指月见天守', action: (g) => g.finishChapterTwo('guren') }
     ]);
   }
 
   buildChapterTwoEndingData(game, choice) {
-    const f = game.flags;
     const t = game.telemetry;
 
     const mainMap = {
-      shoulu: {
-        seal: '炉',
-        sub: '第二章收束 · 守炉路线 ·《赤炭重明》',
-        lead: '你敛起刀锋，将尚存余温的炎镜炉心带回赤炭炉城交还火取炉翁。\n那一夜，熄灭半截的祖窑重新升起暖红炉烟，千代与炉翁合力替八柄苏醒的名刀擦去妖气。\n纵然北方月见天守的无锋总炉仍在运转，霜见国终究还留着一处肯为凡人铸铭的火光。'
+      tingchan: {
+        seal: '蝉',
+        sub: '第二章收束 · 听蝉路线 ·《晴竹闻音》',
+        lead: '你向青岚师父深深一揖，将【蝉时雨】稳稳佩回腰侧。\n师父望着云海点头：“能于疾风中守住一寸清明，纵使蚀月再黑，刀也乱不了你的心。”\n晴竹叶落满石阶，你转身迈向北方山道——下一程赤炭炉城与白鹭渡，已在雾中低鸣。'
       },
-      fenshi: {
-        seal: '寒',
-        sub: '第二章收束 · 焚誓路线 ·《冰湖熄焰》',
-        lead: '你反手将炎镜炉心沉入白鹭寒湖裂冰之下，白雾蒸腾遮蔽了整轮蚀月。\n炎镜怔怔望着归于死寂的湖面，喃喃道：“……既无无锋，亦无百鬼，你究竟要带这些刀去哪儿？”\n你没有回头。第三章樱月古丘的风已起，剩下的两柄刀，将由你亲手画上句点。'
+      yulan: {
+        seal: '岚',
+        sub: '第二章收束 · 驭岚路线 ·《重刃出山》',
+        lead: '你反手将野太刀【山岚】扛上肩头，一道青绿山风自断风亭滚滚荡开，吹散半空流云。\n青岚师父抚掌大笑：“好！既扛得起山岚之重，便去替火取与天下刀守劈出一条生路罢！”\n晴空万里，重刃无鞘，你的每一步都在撼动霜见北境。'
       },
-      tunhuo: {
-        seal: '鬼',
-        sub: '第二章收束 · 吞火路线 ·《百鬼共主》',
-        lead: '炽烈炉火顺着刀柄涌入血脉，寒湖冰面霎时裂开百道赤纹。\n隐藏在暗雾中的百鬼刀会众刃齐齐出鞘低伏，奉你为新的炉魁。\n北境月见天守的钟声已隐约可闻——这一回，你将带着十刀与妖焰，亲手撕碎幕府的蚀月长夜。'
+      guren: {
+        seal: '孤',
+        sub: '第二章收束 · 孤刃路线 ·《独行云外》',
+        lead: '你收刀回礼，既不承师门重托，亦不依附任何一方，只独自踏下云海石阶。\n青岚师父在亭畔静立良久，轻声叹道：“……倒真像极了当年的年轻刀守。去吧，小心月见天守的蚀月。”\n晴竹风过无痕，唯有刀锋记得你的名字。'
       }
     };
 
-    const res = mainMap[choice] || mainMap.shoulu;
+    const res = mainMap[choice] || mainMap.tingchan;
     const parts = [res.lead];
     const echoLines = [];
-    if (f.protectedHearth) echoLines.push('• 赤炭古窑因你护住火脉而屹立不倒，火取一门的铁匠们正在为你锻打北上天守的利器。');
-    else if (f.seizedDemonIron) echoLines.push('• 炉城残烟久久未散，炉翁独自守着半冷的祖窑，叹息乱世中连刀守也难辞铁血。');
-    if (game.player.ownedBlades.moran) echoLines.push('• 第十一铭【墨染】静静垂于腰侧，墨童在旧庵替你绘下了白鹭湖决战的长卷。');
-    if (game.player.ownedBlades.wugou) echoLines.push('• 寒湖渡船老翁目送你带走【白鹭】与【无垢】，轻轻解开了尘封六十年的缆绳。');
-    if (game.player.ownedBlades.egui) echoLines.push('• 诅刃【饿鬼】舔舐着炎镜残留的余火，期待着终章月见天守的盛宴。');
+    if (game.player.ownedBlades.chanshiyu) echoLines.push('• 第六铭【蝉时雨】于听蝉竹台认主，竹雨蝉鸣之音随你出山。');
+    if (game.player.ownedBlades.shanlan) echoLines.push('• 第九铭野太刀【山岚】离石出世，蓄风三变与耗气重斩皆已融会贯通。');
+    if (game.flags.gotHiddenSoulCh2) echoLines.push('• 晴岚石阶的隐匿刀魄已被收入囊中，为后续锻刃留足余地。');
 
-    let favBlade = 'cangfeng';
+    let favBlade = 'chanshiyu';
     let maxDmg = -1;
     for (const bid in t.bladeDamage) {
       if (t.bladeDamage[bid] > maxDmg) { maxDmg = t.bladeDamage[bid]; favBlade = bid; }
     }
-    const favName = CONFIG.BLADES[favBlade]?.name || '藏锋';
+    const favName = CONFIG.BLADES[favBlade]?.name || '蝉时雨';
     if (echoLines.length > 0) parts.push(`\n${echoLines.join('\n')}`);
-    parts.push(`\n【刀之记忆】第二章历战之中，与你共鸣最深的佩刀是【${favName}】。\n\n——《霜见刀谭》第二章【百炉百鬼】完。第三章《无锋之夜》（山岚 / 十六夜 / 樱月古丘 / 月见天守）蓄势待发！`);
+    parts.push(`\n【刀之记忆】第二章晴竹历战之中，与你共鸣最深的佩刀是【${favName}】。\n\n——《霜见刀谭》第二章【风岚听蝉】完。第三章（赤炭炉城 / 白鹭渡）与其余名刀蓄势待发！`);
 
     return { title: '第二章 · 完', seal: res.seal, sub: res.sub, body: parts.join('\n'), favBladeName: favName, isChapterTwo: true };
   }

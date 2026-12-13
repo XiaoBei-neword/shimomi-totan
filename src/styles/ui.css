@@ -800,11 +800,19 @@ html, body {
   letter-spacing: 0.16em;
 }
 #blade-voice-toast.chanshiyu {
-  background: rgba(16, 28, 20, 0.95);
-  border: 1.5px solid #c6e89e;
-  border-left: 5px solid #c6e89e;
-  color: #eefae0;
+  background: rgba(16, 30, 24, 0.95);
+  border: 1.5px solid #b8ebd0;
+  border-left: 5px solid #b8ebd0;
+  color: #eefcf4;
   letter-spacing: 0.12em;
+}
+#blade-voice-toast.shanlan {
+  background: rgba(18, 34, 22, 0.96);
+  border: 1.5px solid #7fd99b;
+  border-top: 4px solid #e8ffec;
+  color: #e8ffec;
+  text-align: center;
+  letter-spacing: 0.14em;
 }
 #blade-voice-toast.wugou {
   background: rgba(20, 26, 36, 0.95);

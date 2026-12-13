@@ -28,12 +28,12 @@ export function createPlayer(x, y) {
     bladeId: 'cangfeng',
     ownedBlades: {
       cangfeng: true, dansui: false, yoruha: false,
-      zhulong: false, bailu: false, chanshiyu: false, wugou: false, egui: false,
+      chanshiyu: false, shanlan: false,
       moran: false, sakura: false
     },
     bladeLevels: {
       cangfeng: 1, dansui: 1, yoruha: 1,
-      zhulong: 1, bailu: 1, chanshiyu: 1, wugou: 1, egui: 1,
+      chanshiyu: 1, shanlan: 1,
       moran: 1, sakura: 1
     },
     meds: CONFIG.PLAYER.MED_START,
@@ -62,14 +62,18 @@ export function createPlayer(x, y) {
     dodgeDir: 1,
     artCd: {
       cangfeng: 0, dansui: 0, yoruha: 0,
-      zhulong: 0, bailu: 0, chanshiyu: 0, wugou: 0, egui: 0,
+      chanshiyu: 0, shanlan: 0,
       moran: 0, sakura: 0
     },
     counterActive: false,
     counterTriggered: false,
-    mirrorCounterActive: false,
-    mirrorCounterTriggered: false,
     chanshiyuHitCount: 0,
+    // 山岚野太刀专属状态：长按 K 耗气蓄力换风力 + 蓄风层数保留
+    shanlanCharge: 0,
+    shanlanChargeTime: 0,
+    shanlanChargeTier: 0,
+    shanlanWindStacks: 0,
+    shanlanAuraTick: 0,
     drawCancelWindow: 0,
     heavyTargetId: null,
     heavyStreak: 0,
@@ -429,7 +433,7 @@ export function updateEnemy(e, dt, enemyDt, game) {
   }
 
   if (e.isBoss) {
-    if (e.type === 'bossEnkyo') updateBossEnkyoAI(e, effDt, game);
+    if (e.type === 'bossMaster') updateBossMasterAI(e, effDt, game);
     else updateBossAI(e, effDt, game);
     return;
   }
@@ -463,18 +467,18 @@ export function updateEnemy(e, dt, enemyDt, game) {
         });
         game.audio.playSlash('yoruha', false);
       } else {
-        const isHeavyMob = e.type === 'monk' || e.type === 'furnaceWarden';
+        const isHeavyMob = e.type === 'monk' || e.type === 'bambooGuardian';
         e.vx = e.facing * (isHeavyMob ? 120 : 145);
-        game.audio.playSlash(e.type === 'furnaceWarden' ? 'zhulong' : 'cangfeng', isHeavyMob);
+        game.audio.playSlash(e.type === 'bambooGuardian' ? 'shanlan' : 'cangfeng', isHeavyMob);
         spawnSlashArc(game.fx, {
           x: e.x + e.facing * 14,
           y: e.y - 18,
           angle: e.facing > 0 ? 0 : Math.PI,
           arc: Math.PI * 0.9,
           radius: isHeavyMob ? 38 : 30,
-          colorPrimary: e.type === 'furnaceWarden' ? 0xf28238 : 0xd8d4c8,
-          colorEdge: e.type === 'furnaceWarden' ? 0x4a1d12 : 0x6b1d1c,
-          colorGlow: e.type === 'furnaceWarden' ? 0xffd175 : 0xe0533c,
+          colorPrimary: e.type === 'bambooGuardian' ? 0x9ce8b2 : 0xd8d4c8,
+          colorEdge: e.type === 'bambooGuardian' ? 0x1d472d : 0x6b1d1c,
+          colorGlow: e.type === 'bambooGuardian' ? 0xf2fff4 : 0xe0533c,
           dur: 0.16
         });
       }
@@ -718,9 +722,9 @@ function triggerBossPhase(b, newPhase, game) {
   }
 }
 
-// ================= 第二章 Boss：百鬼炉魁 · 炎镜（3 阶段：赤焰熔柱 / 寒镜冰片 / 冰火双绝狂暴） =================
-function updateBossEnkyoAI(b, enemyDt, game) {
-  const cfg = CONFIG.ENEMIES.bossEnkyo;
+// ================= 第二章 Boss：青岚师父 · 问风试刃（绿袍白刃武侠宗师 · 3 阶段） =================
+function updateBossMasterAI(b, enemyDt, game) {
+  const cfg = CONFIG.ENEMIES.bossMaster;
   const player = game.player;
   const dx = player.x - b.x;
   const absX = Math.abs(dx);
@@ -729,11 +733,11 @@ function updateBossEnkyoAI(b, enemyDt, game) {
 
   const ratio = b.hp / b.maxHp;
   if (b.phase === 1 && ratio <= cfg.p2Ratio) {
-    triggerEnkyoPhase(b, 2, game);
+    triggerMasterPhase(b, 2, game);
     return;
   }
   if (b.phase < 3 && ratio <= cfg.p3Ratio) {
-    triggerEnkyoPhase(b, 3, game);
+    triggerMasterPhase(b, 3, game);
     return;
   }
 
@@ -744,56 +748,65 @@ function updateBossEnkyoAI(b, enemyDt, game) {
       b.hasHitThisSwing = false;
       if (b.attackType === 'cleave') {
         b.stateTimer = 0.24;
-        b.vx = b.facing * 220;
-        game.audio.playSlash('zhulong', true);
-        spawnSlashArc(game.fx, {
-          x: b.x + b.facing * 24, y: b.y - 36, angle: b.facing > 0 ? 0 : Math.PI,
-          arc: Math.PI * 1.35, radius: 78, colorPrimary: 0xf28238, colorEdge: 0x4a1d12, colorGlow: 0xffd175, dur: 0.25
+        b.vx = b.facing * 230;
+        game.audio.playShanlanWave(0.65);
+        spawnVfxSprite(game.fx, 'vfx_shanlan_cleave', b.x + b.facing * 32, b.y - 24, {
+          facing: b.facing, scale: 1.05, dur: 0.28
         });
-      } else if (b.attackType === 'pillars') {
-        b.stateTimer = 0.30;
-        game.audio.playBossPhase();
-        const cnt = b.phase >= 3 ? 4 : 3;
-        for (let i = 0; i < cnt; i++) {
-          let tx = i === 0 ? player.x : (player.x + (i - Math.floor(cnt / 2)) * 96);
-          tx = Math.max(game.stage.bossArenaMinX + 40, Math.min(game.stage.bossArenaMaxX - 40, tx));
-          game.projectiles.push({
-            owner: 'enemy', kind: 'lavaPillar', x: tx, y: CONFIG.GROUND_Y,
-            vx: 0, vy: 0, radius: 26, dmg: cfg.pillarDmg,
-            timer: cfg.pillarWindup, maxTimer: cfg.pillarWindup,
-            burstLife: 0.34, life: cfg.pillarWindup + 0.34, exploded: false
-          });
-        }
-      } else if (b.attackType === 'frostFan') {
+      } else if (b.attackType === 'galeWave') {
         b.stateTimer = 0.24;
-        game.audio.playDraw(1, 'bailu');
-        const angles = [-0.26, 0, 0.26];
+        game.audio.playShanlanWave(0.8);
+        game.projectiles.push({
+          owner: 'enemy', kind: 'galeWave',
+          x: b.x + b.facing * 24, y: b.y - 24,
+          vx: b.facing * 280, vy: 0,
+          dmg: cfg.waveDmg, radius: 22, life: 1.35, facing: b.facing
+        });
+      } else if (b.attackType === 'cicadaFan') {
+        b.stateTimer = 0.24;
+        game.audio.playChanshiyuPulse();
+        spawnVfxSprite(game.fx, 'vfx_chanshiyu_rain', b.x + b.facing * 24, b.y - 30, {
+          facing: b.facing, scale: 0.95, dur: 0.30
+        });
+        const angles = [-0.22, 0, 0.22];
         for (const off of angles) {
           const base = b.facing > 0 ? 0 : Math.PI;
           const ang = base + off;
           game.projectiles.push({
-            owner: 'enemy', kind: 'frostShard',
-            x: b.x + b.facing * 18, y: b.y - 32,
-            vx: Math.cos(ang) * 265, vy: Math.sin(ang) * 265,
-            dmg: cfg.frostDmg, radius: 7, life: 2.0
+            owner: 'enemy', kind: 'cicadaNeedle',
+            x: b.x + b.facing * 18, y: b.y - 28,
+            vx: Math.cos(ang) * 270, vy: Math.sin(ang) * 270,
+            dmg: cfg.needleDmg, radius: 7, life: 2.0
+          });
+        }
+      } else if (b.attackType === 'pillars') {
+        b.stateTimer = 0.30;
+        game.audio.playShanlanVortex();
+        for (let i = 0; i < 3; i++) {
+          let tx = i === 0 ? player.x : (player.x + (i === 1 ? -115 : 115));
+          tx = Math.max(game.stage.bossArenaMinX + 42, Math.min(game.stage.bossArenaMaxX - 42, tx));
+          game.projectiles.push({
+            owner: 'enemy', kind: 'galePillar', x: tx, y: CONFIG.GROUND_Y,
+            vx: 0, vy: 0, radius: 28, dmg: cfg.pillarDmg,
+            timer: cfg.pillarWindup, maxTimer: cfg.pillarWindup,
+            burstLife: 0.36, life: cfg.pillarWindup + 0.36, exploded: false
           });
         }
       } else if (b.attackType === 'iai') {
         b.stateTimer = 0.26;
         b.iaiActive = true;
         b.vx = b.facing * 500;
-        game.audio.playDraw(2, 'bailu');
-        spawnSlashArc(game.fx, {
-          x: b.x + b.facing * 24, y: b.y - 34, angle: b.facing > 0 ? 0 : Math.PI,
-          arc: Math.PI * 1.2, radius: 72, colorPrimary: 0xc2ecff, colorEdge: 0x244a6e, colorGlow: 0xffffff, dur: 0.24
+        game.audio.playChanshiyuSlash(3);
+        spawnVfxSprite(game.fx, 'vfx_chanshiyu_slash', b.x + b.facing * 24, b.y - 24, {
+          facing: b.facing, scale: 1.25, dur: 0.28
         });
       } else if (b.attackType === 'thrust') {
         b.stateTimer = 0.26;
         b.unblockable = true;
         b.iaiActive = true;
         b.vx = b.facing * 560;
-        game.audio.playDraw(3, 'zhulong');
-        spawnRing(game.fx, b.x, b.y - 34, 68, 0xf28238, 0.28);
+        game.audio.playShanlanCleave(0.9);
+        spawnRing(game.fx, b.x, b.y - 28, 68, 0x7fd99b, 0.28);
       }
     }
     return;
@@ -802,10 +815,10 @@ function updateBossEnkyoAI(b, enemyDt, game) {
   if (b.state === 'attack') {
     b.stateTimer -= enemyDt;
     if ((b.attackType === 'iai' || b.attackType === 'thrust') && Math.random() < 0.5) {
-      const bTex = game.assets.getSheetFrame('boss_enkyo', 'attack', 1);
-      if (bTex) spawnAfterimage(game.fx, bTex, b.x, b.y, b.facing, b.attackType === 'thrust' ? 0xf28238 : 0xc2ecff, 0.22, { anchorY: game.assets.getSheetAnchorY('boss_enkyo') });
+      const bTex = game.assets.getSheetFrame('boss_master', 'attack', 1);
+      if (bTex) spawnAfterimage(game.fx, bTex, b.x, b.y, b.facing, 0x7fd99b, 0.22, { anchorY: game.assets.getSheetAnchorY('boss_master') });
     }
-    if (!b.hasHitThisSwing && b.attackType !== 'pillars' && b.attackType !== 'frostFan') {
+    if (!b.hasHitThisSwing && b.attackType !== 'pillars' && b.attackType !== 'cicadaFan' && b.attackType !== 'galeWave') {
       const reach = (b.attackType === 'iai' || b.attackType === 'thrust') ? 62 : 76;
       if (absX <= reach && absY <= 62) {
         b.hasHitThisSwing = true;
@@ -835,19 +848,19 @@ function updateBossEnkyoAI(b, enemyDt, game) {
   if (b.aiCooldown > 0) b.aiCooldown -= enemyDt;
   b.facing = dir;
 
-  const spd = cfg.speed * (b.phase === 3 ? 1.24 : 1.0);
+  const spd = cfg.speed * (b.phase === 3 ? 1.22 : 1.0);
   if (b.aiCooldown <= 0) {
     const roll = Math.random();
     if (b.phase === 1) {
-      if (absX > 120 || roll < 0.45) { b.attackType = 'pillars'; b.stateTimer = 0.46; }
+      if (absX > 125 || roll < 0.45) { b.attackType = 'galeWave'; b.stateTimer = cfg.waveWindup; }
       else { b.attackType = 'cleave'; b.stateTimer = cfg.cleaveWindup; }
     } else if (b.phase === 2) {
-      if (roll < 0.36) { b.attackType = 'frostFan'; b.stateTimer = cfg.frostWindup; }
-      else if (roll < 0.70 || absX > 130) { b.attackType = 'iai'; b.stateTimer = cfg.iaiWindup; }
+      if (roll < 0.38) { b.attackType = 'cicadaFan'; b.stateTimer = cfg.needleWindup; }
+      else if (roll < 0.72 || absX > 130) { b.attackType = 'iai'; b.stateTimer = cfg.iaiWindup; }
       else { b.attackType = 'cleave'; b.stateTimer = cfg.cleaveWindup; }
     } else {
-      if (roll < 0.32) { b.attackType = 'pillars'; b.stateTimer = 0.42; }
-      else if (roll < 0.56) { b.attackType = 'frostFan'; b.stateTimer = cfg.frostWindup * 0.9; }
+      if (roll < 0.30) { b.attackType = 'pillars'; b.stateTimer = 0.44; }
+      else if (roll < 0.55) { b.attackType = 'cicadaFan'; b.stateTimer = cfg.needleWindup * 0.9; }
       else if (roll < 0.82) { b.attackType = 'thrust'; b.stateTimer = cfg.thrustWindup; }
       else { b.attackType = 'iai'; b.stateTimer = cfg.iaiWindup * 0.9; }
     }
@@ -861,7 +874,7 @@ function updateBossEnkyoAI(b, enemyDt, game) {
   }
 }
 
-function triggerEnkyoPhase(b, newPhase, game) {
+function triggerMasterPhase(b, newPhase, game) {
   b.phase = newPhase;
   b.state = 'phaseShift';
   b.stateTimer = 0.85;
@@ -871,20 +884,22 @@ function triggerEnkyoPhase(b, newPhase, game) {
 
   game.audio.playBossPhase();
   game.addShake(CONFIG.PLAYER.SHAKE_IAI);
-  spawnRing(game.fx, b.x, b.y - 40, 118, newPhase === 3 ? 0xf28238 : 0xc2ecff, 0.46);
-  spawnInkSplash(game.fx, b.x, b.y - 36, 1, 24, newPhase === 3 ? 0xf28238 : 0x7bc2e6);
+  spawnRing(game.fx, b.x, b.y - 36, 118, newPhase === 3 ? 0x7fd99b : 0xb8ebd0, 0.46);
+  spawnVfxSprite(game.fx, newPhase === 3 ? 'vfx_shanlan_vortex' : 'vfx_chanshiyu_pulse', b.x, b.y - 28, {
+    scale: 1.5, growTo: 1.9, dur: 0.50
+  });
 
   if (newPhase === 2) {
-    spawnCalligraphy(game.fx, '贰 · 寒镜映湖', b.x, b.y - 96, '#c2ecff', 1.2, 0.95);
-    const c1 = createEnemy({ type: 'clone', x: Math.max(game.stage.bossArenaMinX + 40, b.x - 120), y: CONFIG.GROUND_Y });
-    const c2 = createEnemy({ type: 'clone', x: Math.min(game.stage.bossArenaMaxX - 40, b.x + 120), y: CONFIG.GROUND_Y });
+    spawnCalligraphy(game.fx, '贰 · 听蝉骤雨', b.x, b.y - 92, '#b8ebd0', 1.2, 0.95);
+    const c1 = createEnemy({ type: 'clone', x: Math.max(game.stage.bossArenaMinX + 40, b.x - 115), y: CONFIG.GROUND_Y });
+    const c2 = createEnemy({ type: 'clone', x: Math.min(game.stage.bossArenaMaxX - 40, b.x + 115), y: CONFIG.GROUND_Y });
     game.enemies.push(c1, c2);
-    game.showToast('炎镜：“火取一门只懂守炉，何不看看寒湖映出的百鬼真容！”', 3.4);
-    game.dialogue.triggerBladeVoice(game, 'bossEnkyoP2');
+    game.showToast('青岚师父：“不错！且接我二式【听蝉骤雨】——用骤雨震针，或以山岚卷影！”', 3.6);
+    game.dialogue.triggerBladeVoice(game, 'bossMasterP2');
   } else if (newPhase === 3) {
-    spawnCalligraphy(game.fx, '叁 · 炎镜焚天', b.x, b.y - 96, '#ffd175', 1.3, 1.0);
-    game.showToast('炎镜：“冰火同炉，蚀月归我！连同你的十道刀铭一并熔了吧！”', 3.6);
-    game.dialogue.triggerBladeVoice(game, 'bossEnkyoP3');
+    spawnCalligraphy(game.fx, '叁 · 晴岗断风', b.x, b.y - 92, '#8be0a4', 1.3, 1.0);
+    game.showToast('青岚师父：“好徒儿！最后一重【断风真意】，亮出你蓄满的山岚来破我吧！”', 3.8);
+    game.dialogue.triggerBladeVoice(game, 'bossMasterP3');
   }
 }
 
@@ -913,14 +928,61 @@ export function updateProjectiles(game, dt, enemyDt) {
       continue;
     }
 
-    // 烛龙 / 炎镜 熔岩火柱（延迟喷发破盾）
-    if (pr.kind === 'lavaPillar') {
+    // 山岚【蓄风 + I】像素山岚龙卷（强力聚怪牵引 + 多段切割 + 卷碎敌弹道！）
+    if (pr.kind === 'windVortex') {
+      if (pr.moveTime > 0) {
+        pr.moveTime -= stepDt;
+        pr.x = Math.max(36, Math.min(game.stage.width - 36, pr.x + pr.vx * stepDt));
+      }
+      // 持续吸聚范围内所有敌人至龙卷中心！
+      const pullR = pr.pullRadius || 165;
+      for (const en of game.enemies) {
+        if (en.dead || en.dying || en.type === 'dummy') continue;
+        const dx = pr.x - en.x;
+        const dist = Math.abs(dx);
+        if (dist <= pullR) {
+          const strength = en.isBoss ? 120 : 340;
+          const pull = Math.sign(dx) * Math.min(Math.abs(dx) * 8, strength);
+          en.x = Math.max(28, Math.min(game.stage.width - 28, en.x + pull * stepDt));
+          if (!en.isBoss && dist < 44 && en.onGround) {
+            en.vy = -125;
+            en.onGround = false;
+          }
+        }
+      }
+      // 卷碎飞行弹道
+      for (let j = list.length - 1; j >= 0; j--) {
+        if (list[j].owner === 'enemy' && (list[j].kind === 'arrow' || list[j].kind === 'cicadaNeedle' || list[j].kind === 'galeWave')) {
+          if (Math.hypot(list[j].x - pr.x, list[j].y - (pr.y - 26)) <= pr.radius + 26) {
+            spawnSparks(game.fx, list[j].x, list[j].y, 5, 0x9ce8b2, 'dot');
+            list.splice(j, 1);
+            if (j < i) i--;
+          }
+        }
+      }
+      pr.tickTimer = (pr.tickTimer || 0) - stepDt;
+      if (pr.tickTimer <= 0) {
+        pr.tickTimer = 0.34;
+        spawnSparks(game.fx, pr.x + (Math.random() - 0.5) * 32, pr.y - 24, 4, 0x9ce8b2, 'dot');
+        for (const en of game.enemies) {
+          if (en.dead || en.dying) continue;
+          if (Math.abs(en.x - pr.x) <= pr.radius + en.halfW + 18 && Math.abs(en.y - pr.y) <= 64) {
+            game.combat.damageEnemy(game, en, pr.dmg, { kind: 'light', knockback: 18, fromX: pr.x });
+          }
+        }
+      }
+      if (pr.life <= 0) list.splice(i, 1);
+      continue;
+    }
+
+    // 山岚【蓄风 + K】/ 青岚师父 三阶段 裂风柱（破防风柱）
+    if (pr.kind === 'galePillar') {
       pr.timer -= stepDt;
       if (!pr.exploded && pr.timer <= 0) {
         pr.exploded = true;
-        game.audio.playHit('heavy');
-        spawnRing(game.fx, pr.x, pr.y - 4, pr.radius + 12, 0xf28238, 0.28);
-        spawnSparks(game.fx, pr.x, pr.y - 24, 14, 0xffd175, 'streak');
+        game.audio.playShanlanCleave(0.75);
+        spawnVfxSprite(game.fx, 'vfx_shanlan_vortex', pr.x, pr.y - 36, { scale: 1.45, growTo: 1.75, dur: 0.42 });
+        spawnRing(game.fx, pr.x, pr.y - 6, pr.radius + 16, 0x7fd99b, 0.30);
         if (pr.owner === 'enemy') {
           if (Math.abs(player.x - pr.x) <= pr.radius + player.halfW && player.y >= pr.y - 98) {
             game.combat.damagePlayer(game, pr.dmg, { x: pr.x, y: pr.y, isBoss: false, iaiActive: false }, false);
@@ -928,12 +990,9 @@ export function updateProjectiles(game, dt, enemyDt) {
         } else {
           for (const en of game.enemies) {
             if (en.dead || en.dying) continue;
-            if (Math.abs(en.x - pr.x) <= pr.radius + en.halfW + 10 && en.y >= pr.y - 110) {
-              const bonus = en.scorchTimer > 0 ? 1.30 : 1.0;
-              en.scorchTimer = 3.6;
-              game.combat.damageEnemy(game, en, Math.round(pr.dmg * bonus), {
-                kind: 'heavy', guardBreak: true, knockback: 140, fromX: pr.x
-              });
+            if (Math.abs(en.x - pr.x) <= pr.radius + en.halfW + 16 && en.y >= pr.y - 115) {
+              if (!en.isBoss && en.type !== 'dummy') { en.vy = -210; en.onGround = false; }
+              game.combat.damageEnemy(game, en, pr.dmg, { kind: 'iai', guardBreak: true, knockback: 165, fromX: pr.x });
             }
           }
         }
@@ -942,62 +1001,14 @@ export function updateProjectiles(game, dt, enemyDt) {
       continue;
     }
 
-    // 烛龙刀技【焚昼】滞留熔炉火环：定期灼烧并直接融破铁盾
-    if (pr.kind === 'fireRing') {
-      pr.tickTimer = (pr.tickTimer || 0) - stepDt;
-      if (pr.tickTimer <= 0) {
-        pr.tickTimer = 0.45;
-        spawnSparks(game.fx, pr.x + (Math.random() - 0.5) * pr.radius, pr.y - 10, 5, 0xf28238, 'dot');
-        for (const en of game.enemies) {
-          if (en.dead || en.dying) continue;
-          if (Math.abs(en.x - pr.x) <= pr.radius + en.halfW && Math.abs(en.y - pr.y) <= 52) {
-            en.scorchTimer = 3.6;
-            game.combat.damageEnemy(game, en, pr.dmg, { kind: 'light', guardBreak: true, knockback: 30, fromX: pr.x });
-          }
-        }
-      }
-      if (pr.life <= 0) list.splice(i, 1);
-      continue;
-    }
-
-    // 白鹭刀技【雪落无声】寒霜冰镜陷阱
-    if (pr.kind === 'frostMirror') {
-      pr.timer -= stepDt;
-      let triggered = pr.timer <= 0;
-      if (!triggered) {
-        for (const en of game.enemies) {
-          if (!en.dead && !en.dying && en.type !== 'dummy' && Math.hypot(en.x - pr.x, (en.y - 18) - pr.y) <= 38) {
-            triggered = true;
-            break;
-          }
-        }
-      }
-      if (triggered) {
-        game.audio.playHit('heavy');
-        spawnRing(game.fx, pr.x, pr.y, 76, 0xc2ecff, 0.34);
-        spawnSparks(game.fx, pr.x, pr.y, 16, 0xdaf4ff, 'streak');
-        for (const en of game.enemies) {
-          if (en.dead || en.dying) continue;
-          if (Math.hypot(en.x - pr.x, (en.y - en.height * 0.5) - pr.y) <= 82 + en.halfW) {
-            en.frozenTimer = Math.max(en.frozenTimer || 0, 2.8);
-            game.combat.damageEnemy(game, en, pr.dmg, { kind: 'heavy', guardBreak: true, knockback: 110, fromX: pr.x });
-          }
-        }
-        list.splice(i, 1);
-        continue;
-      }
-      if (pr.life <= 0) list.splice(i, 1);
-      continue;
-    }
-
-    // 蝉时雨【骤雨】全场声波脉冲：清弹道 + 打断所有敌人前摇
+    // 蝉时雨【骤雨】全场声波脉冲：像素声波环 + 清弹道 + 打断所有敌人前摇
     if (pr.kind === 'sonicPulse') {
       const prog = 1 - Math.max(0, pr.life / Math.max(0.01, pr.maxLife));
       pr.curRadius = 24 + (pr.maxRadius - 24) * prog;
       for (let j = list.length - 1; j >= 0; j--) {
-        if (list[j].owner === 'enemy' && (list[j].kind === 'arrow' || list[j].kind === 'frostShard')) {
-          if (Math.hypot(list[j].x - pr.x, list[j].y - pr.y) <= pr.curRadius + 16) {
-            spawnSparks(game.fx, list[j].x, list[j].y, 6, 0xc6e89e, 'dot');
+        if (list[j].owner === 'enemy' && (list[j].kind === 'arrow' || list[j].kind === 'cicadaNeedle' || list[j].kind === 'galeWave')) {
+          if (Math.hypot(list[j].x - pr.x, list[j].y - pr.y) <= pr.curRadius + 18) {
+            spawnVfxSprite(game.fx, 'vfx_chanshiyu_echo', list[j].x, list[j].y, { scale: 0.65, dur: 0.24 });
             list.splice(j, 1);
             if (j < i) i--;
           }
@@ -1011,7 +1022,7 @@ export function updateProjectiles(game, dt, enemyDt) {
           if (en.state === 'windup' && !en.isBoss) {
             en.state = 'hurt';
             en.stateTimer = 0.35;
-            spawnCalligraphy(game.fx, '断拍', en.x, en.y - 54, '#c6e89e', 0.95, 0.52);
+            spawnCalligraphy(game.fx, '断拍', en.x, en.y - 54, '#b8ebd0', 0.95, 0.52);
           }
           game.combat.damageEnemy(game, en, pr.dmg, { kind: 'light', knockback: 60, fromX: pr.x });
         }
@@ -1020,16 +1031,18 @@ export function updateProjectiles(game, dt, enemyDt) {
       continue;
     }
 
-    // 蝉时雨延时音斩
+    // 蝉时雨延时音斩（使用 Nano Banana 低像素 vfx_chanshiyu_echo + 升阶五声音阶音律！）
     if (pr.kind === 'sonicSlash') {
       pr.timer -= stepDt;
       if (!pr.exploded && pr.timer <= 0) {
         pr.exploded = true;
-        game.audio.playSlash('chanshiyu', false);
-        spawnSparks(game.fx, pr.x, pr.y, 5, 0xc6e89e, 'streak');
+        game.audio.playChanshiyuEcho(pr.echoIdx || 0);
+        spawnVfxSprite(game.fx, 'vfx_chanshiyu_echo', pr.x, pr.y, {
+          scale: 0.85, growTo: 1.08, rotation: ((pr.echoIdx || 0) % 3 - 1) * 0.45, dur: 0.26
+        });
         for (const en of game.enemies) {
           if (en.dead || en.dying) continue;
-          if (Math.hypot(en.x - pr.x, (en.y - en.height * 0.5) - pr.y) <= 44 + en.halfW) {
+          if (Math.hypot(en.x - pr.x, (en.y - en.height * 0.5) - pr.y) <= 46 + en.halfW) {
             game.combat.damageEnemy(game, en, pr.dmg, { kind: 'light', knockback: 25, fromX: pr.x });
           }
         }
