@@ -7,17 +7,20 @@ const StoryManagerScript := preload("res://scripts/story_manager.gd")
 const SakuScript := preload("res://scripts/saku_controller.gd")
 const EnemyScript := preload("res://scripts/combat_actor.gd")
 const UiHudScript := preload("res://scripts/ui_hud.gd")
+const VfxManagerScript := preload("res://scripts/vfx_manager.gd")
+const WorldPropsScript := preload("res://scripts/world_props.gd")
 
 var story
 var saku: Node2D
 var ui: CanvasLayer
 var cam: Camera2D
+var vfx: Node2D
+var world_props: Node2D
 
 var bg_sprite: Sprite2D
-var world_draw: Node2D
 var npc_layer: Node2D
 var enemy_layer: Node2D
-var fx_layer: Node2D
+var weather_layer: Node2D
 
 var screen := "title" # title, prologue, play, pause, death, ending
 var prologue_idx := 0
@@ -38,7 +41,6 @@ var telemetry := {"kills": 0, "perfect_dodges": 0, "draw_slashes": 0, "deaths": 
 
 var enemies: Array = []
 var projectiles: Array[Dictionary] = []
-var ink_cuts: Array[Dictionary] = []
 var weather_pts: Array[Dictionary] = []
 var npc_sprites: Array[Sprite2D] = []
 var near_interactable: Dictionary = {}
@@ -50,15 +52,10 @@ var setsuna_timer := 0.0
 var shake_mag := 0.0
 var portal_cd := 0.0
 var elapsed := 0.0
-var _tornado_tex: Texture2D
-var _gale_wave_tex: Texture2D
 var _f11_down := false
 var _choice_down := {}
 
 func _ready() -> void:
-	_tornado_tex = BladeData.load_tex("res://assets/vfx/pfx_shanlan_tornado.png")
-	_gale_wave_tex = BladeData.load_tex("res://assets/vfx/vfx_shanlan_wave.png")
-
 	bg_sprite = Sprite2D.new()
 	bg_sprite.centered = false
 	bg_sprite.z_index = -10
@@ -66,10 +63,10 @@ func _ready() -> void:
 	bg_sprite.region_enabled = true
 	add_child(bg_sprite)
 
-	world_draw = Node2D.new()
-	world_draw.z_index = -2
-	world_draw.draw.connect(_draw_world_layer)
-	add_child(world_draw)
+	world_props = Node2D.new()
+	world_props.set_script(WorldPropsScript)
+	add_child(world_props)
+	world_props.setup(self)
 
 	npc_layer = Node2D.new()
 	npc_layer.z_index = 2
@@ -93,10 +90,15 @@ func _ready() -> void:
 	cam.position_smoothing_speed = 9.0
 	add_child(cam)
 
-	fx_layer = Node2D.new()
-	fx_layer.z_index = 10
-	fx_layer.draw.connect(_draw_fx_layer)
-	add_child(fx_layer)
+	vfx = Node2D.new()
+	vfx.set_script(VfxManagerScript)
+	add_child(vfx)
+	vfx.setup(self)
+
+	weather_layer = Node2D.new()
+	weather_layer.z_index = 14
+	weather_layer.draw.connect(_draw_weather_layer)
+	add_child(weather_layer)
 
 	story = StoryManagerScript.new(self)
 	ui = CanvasLayer.new()
@@ -175,7 +177,11 @@ func load_stage(stage_id: String, px: float) -> void:
 	current_stage = BladeData.STAGES[stage_id]
 	boss_active = false
 	projectiles.clear()
-	ink_cuts.clear()
+	if vfx != null:
+		vfx.clear_all()
+	if ui != null:
+		ui.iai_kanji_timer = 0.0
+		ui.flash_timer = 0.0
 	portal_cd = 0.45
 
 	var tex: Texture2D = BladeData.load_tex(String(current_stage["bg"]))
@@ -202,7 +208,8 @@ func load_stage(stage_id: String, px: float) -> void:
 	refresh_stage_npcs()
 	_spawn_stage_enemies()
 	_init_weather(String(current_stage.get("weather", "drizzle")))
-	world_draw.queue_redraw()
+	world_props.rebuild_for_stage(stage_id)
+	weather_layer.queue_redraw()
 
 func refresh_stage_npcs() -> void:
 	for ch in npc_layer.get_children():
@@ -350,10 +357,18 @@ func _process(delta: float) -> void:
 	# 顿帧 / 3 层居合冻结 / 刹那子弹时间
 	if hitstop_timer > 0.0:
 		hitstop_timer -= dt
+		vfx.queue_redraw()
 		ui.update_hud(dt)
 		return
 	if iai_freeze_timer > 0.0:
 		iai_freeze_timer -= dt
+		var cam_t := Vector2(saku.global_position.x, minf(202.0, saku.global_position.y - 38.0))
+		if shake_mag > 0.1:
+			shake_mag = move_toward(shake_mag, 0.0, 18.0 * dt)
+			cam_t += Vector2(randf_range(-shake_mag, shake_mag), randf_range(-shake_mag, shake_mag))
+		cam.position = cam_t
+		vfx.step(dt * 0.22)
+		world_props.update_props(elapsed)
 		ui.update_hud(dt)
 		return
 
@@ -373,7 +388,7 @@ func _process(delta: float) -> void:
 	for en in enemies:
 		en.step(dt, enemy_dt)
 	_update_projectiles(dt, enemy_dt)
-	_update_ink_cuts(dt)
+	vfx.step(dt)
 	_update_weather(enemy_dt)
 	_check_portals_and_triggers(dt)
 
@@ -390,13 +405,13 @@ func _process(delta: float) -> void:
 	if bg_sprite.texture != null:
 		bg_sprite.position.x = cam.get_screen_center_position().x * 0.48 - 320.0
 
-	world_draw.queue_redraw()
-	fx_layer.queue_redraw()
+	world_props.update_props(elapsed)
+	weather_layer.queue_redraw()
 	ui.update_hud(dt)
 
 # ================= 战斗、命中、投射物与 Boss 结算 =================
 
-func hit_enemies_in_front(reach: float, height_win: float, dmg: int, guard_break: bool, knockback: float, heavy: bool) -> int:
+func hit_enemies_in_front(reach: float, height_win: float, dmg: int, guard_break: bool, knockback: float, heavy: bool, is_iai: bool = false, force_crit: bool = false, from_sakura: bool = false) -> int:
 	var hits := 0
 	for en in enemies:
 		if en.dead or en.dying:
@@ -405,20 +420,20 @@ func hit_enemies_in_front(reach: float, height_win: float, dmg: int, guard_break
 		var dy: float = absf((en.global_position.y - en.body_h * 0.5) - (saku.global_position.y - 18.0))
 		if dx >= -14.0 and dx <= reach + en.half_w and dy <= height_win:
 			var final_d: int = dmg
-			# 夜刃背刺 +50%
-			if saku.blade_id == "yoruha" and en.enemy_type != "dummy" and (saku.global_position.x - en.global_position.x) * float(en.facing) < -4.0:
+			var is_back: bool = saku.blade_id == "yoruha" and en.enemy_type != "dummy" and (saku.global_position.x - en.global_position.x) * float(en.facing) < -4.0
+			if is_back:
 				final_d = int(round(float(final_d) * 1.5))
-			en.take_damage(final_d, saku.global_position.x, guard_break, knockback, heavy)
+			en.take_damage(final_d, saku.global_position.x, guard_break, knockback, heavy, is_iai, force_crit or is_back, from_sakura)
 			hits += 1
 	return hits
 
-func hit_enemies_around(radius: float, dmg: int, guard_break: bool, knockback: float) -> int:
+func hit_enemies_around(radius: float, dmg: int, guard_break: bool, knockback: float, is_iai: bool = false, from_sakura: bool = false) -> int:
 	var hits := 0
 	for en in enemies:
 		if en.dead or en.dying:
 			continue
 		if en.global_position.distance_to(saku.global_position) <= radius + en.half_w:
-			en.take_damage(dmg, saku.global_position.x, guard_break, knockback, true)
+			en.take_damage(dmg, saku.global_position.x, guard_break, knockback, true, is_iai, false, from_sakura)
 			hits += 1
 	return hits
 
@@ -442,24 +457,48 @@ func trigger_setsuna(threat) -> void:
 	telemetry["perfect_dodges"] = int(telemetry["perfect_dodges"]) + 1
 	SfxSynth.play_perfect_dodge()
 	add_shake(4.5)
+	ui.trigger_screen_flash(0.06, Color(0.95, 0.28, 0.22, 0.45))
+	vfx.spawn_ring(saku.global_position + Vector2(0, -18), 72.0, Color("#e0533c"), 0.36)
+	vfx.spawn_sparks(saku.global_position + Vector2(0, -18), 16, Color("#ffd878"))
 	spawn_calligraphy("刹  那", saku.global_position + Vector2(0, -56), Color("#e0533c"))
 	if threat is Node2D:
 		if saku.blade_id == "yoruha":
 			threat.marked = true
 			threat.mark_timer = 6.0
+			vfx.spawn_ring(threat.global_position + Vector2(0, -20), 42.0, Color("#d7bde2"), 0.30)
 			spawn_calligraphy("夜标", threat.global_position + Vector2(0, -54), Color("#d7bde2"))
 		if threat.is_boss and (threat.iai_active or threat.unblockable):
 			threat.enter_stagger(2.0)
 			show_toast("看破 %s 必杀！2 秒破绽——反手重击或居合！" % threat.display_name, 2.4)
 
 func trigger_iai_freeze(bid: String) -> void:
-	iai_freeze_timer = 0.34
-	setsuna_timer = maxf(setsuna_timer, 0.85)
+	iai_freeze_timer = 0.45
+	setsuna_timer = maxf(setsuna_timer, 1.0)
 	var b: Dictionary = BladeData.BLADES.get(bid, BladeData.BLADES["cangfeng"])
 	if not bool(b.get("no_shake", false)):
-		add_shake(8.0)
-	var word := "山岚破！" if bid == "shanlan" else ("蝉时雨！" if bid == "chanshiyu" else "居  合 · 斬")
-	spawn_calligraphy(word, saku.global_position + Vector2(0, -64), b["smear_color"])
+		add_shake(8.5)
+	ui.trigger_screen_flash(0.09, Color(1.0, 0.98, 0.94, 0.72))
+	var glow_col: Color = b["smear_color"]
+	vfx.spawn_slash_arc({
+		"kind": "iaiLine",
+		"x": saku.global_position.x,
+		"y": saku.global_position.y - 22.0,
+		"c_pri": Color("#f7f1e3"),
+		"c_edge": Color("#0d0d12"),
+		"c_glow": Color("#f2ece0") if bid == "moran" else glow_col,
+		"dur": 0.44
+	})
+	var kanji_map := {
+		"cangfeng": "居 合 · 斬",
+		"dansui": "断 水 · 斷",
+		"yoruha": "无 月 · 夜",
+		"chanshiyu": "蝉 时 雨 · 響",
+		"shanlan": "山 岚 · 嵐",
+		"moran": "墨 染 · 墨",
+		"sakura": "散 华 · 櫻"
+	}
+	var word: String = String(kanji_map.get(bid, "居 合 · 斬"))
+	ui.show_iai_kanji(word, Color("#f2ece0") if bid == "moran" else glow_col)
 
 func damage_player(raw_dmg: int, attacker, unblockable: bool) -> void:
 	if saku.state in ["dying", "dead"] or saku.invuln_timer > 0.0:
@@ -586,9 +625,12 @@ func _update_projectiles(dt: float, enemy_dt: float) -> void:
 				var rad: float = float(pr["radius"])
 				if kind == "galePillar":
 					SfxSynth.play_shanlan_cleave(0.75)
-					spawn_sheet_vfx("res://assets/vfx/pfx_shanlan_tornado.png", 5, 4, 0, 12, Vector2(px, py - 52.0), 0.48, 0.72, 1)
+					vfx.spawn_pfx("pfx_shanlan_tornado", Vector2(px, py + 4.0), 1, 0.48, 0.72, 0, 12)
+					vfx.spawn_ring(Vector2(px, py - 24.0), 46.0, Color("#7ec4eb"), 0.30)
 				else:
 					SfxSynth.play_hit(true)
+					vfx.spawn_ring(Vector2(px, py - 10.0), 38.0, Color("#e0533c"), 0.28)
+					vfx.spawn_sparks(Vector2(px, py - 10.0), 10, Color("#e0533c"))
 				if String(pr["owner"]) == "enemy":
 					if absf(saku.global_position.x - px) <= rad + saku.half_w and saku.global_position.y >= py - 92.0:
 						damage_player(int(pr["dmg"]), null, false)
@@ -632,7 +674,9 @@ func _update_projectiles(dt: float, enemy_dt: float) -> void:
 				pr["exploded"] = true
 				SfxSynth.play_chanshiyu_echo(int(pr.get("echo_idx", 0)))
 				var ppos := Vector2(float(pr["x"]), float(pr["y"]))
-				spawn_static_vfx("res://assets/vfx/vfx_chanshiyu_echo.png", ppos, 0.26, 0.90, 1, 0.0, Color("#eaff9c"))
+				vfx.spawn_static_vfx("res://assets/vfx/vfx_chanshiyu_echo.png", ppos, 0.26, 0.90, 1, 0.0, Color("#eaff9c"))
+				vfx.spawn_ring(ppos, 32.0, Color("#b6f25c"), 0.22)
+				vfx.spawn_sparks(ppos, 6, Color("#fff5a8"))
 				for en in enemies:
 					if en.dead or en.dying: continue
 					if (en.global_position + Vector2(0, -en.body_h * 0.5)).distance_to(ppos) <= 46.0 + en.half_w:
@@ -831,16 +875,7 @@ func get_current_objective() -> String:
 	return "面对裂钟下的十文字，做出第一章终局三选一 [E]"
 
 func add_ink_cut(p0: Vector2, p1: Vector2, delay: float, dur: float) -> void:
-	ink_cuts.append({"p0": p0, "p1": p1, "delay": delay, "life": dur, "max": dur})
-
-func _update_ink_cuts(dt: float) -> void:
-	for i in range(ink_cuts.size() - 1, -1, -1):
-		if float(ink_cuts[i]["delay"]) > 0.0:
-			ink_cuts[i]["delay"] = float(ink_cuts[i]["delay"]) - dt
-		else:
-			ink_cuts[i]["life"] = float(ink_cuts[i]["life"]) - dt
-			if float(ink_cuts[i]["life"]) <= 0.0:
-				ink_cuts.remove_at(i)
+	vfx.spawn_ink_cut(p0, p1, delay, dur)
 
 func _update_weather(dt: float) -> void:
 	var w: float = float(current_stage.get("width", 2000.0))
@@ -852,18 +887,7 @@ func _update_weather(dt: float) -> void:
 		if float(wp["y"]) < -12.0: wp["y"] = BladeData.GROUND_Y
 
 func spawn_static_vfx(tex_path: String, pos: Vector2, dur: float, sc: float = 1.0, dir: int = 1, spin: float = 0.0, tint: Color = Color.WHITE) -> void:
-	var sp := Sprite2D.new()
-	sp.texture = BladeData.load_tex(tex_path)
-	sp.global_position = pos
-	sp.scale = Vector2(float(dir) * sc, sc)
-	sp.modulate = tint
-	fx_layer.add_child(sp)
-	var tw := create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(sp, "modulate:a", 0.0, dur)
-	if spin != 0.0:
-		tw.tween_property(sp, "rotation", spin * dur, dur)
-	tw.chain().tween_callback(sp.queue_free)
+	vfx.spawn_static_vfx(tex_path, pos, dur, sc, dir, spin, tint)
 
 func spawn_sheet_vfx(tex_path: String, cols: int, rows: int, sf: int, ef: int, pos: Vector2, dur: float, sc: float = 1.0, dir: int = 1) -> void:
 	var sp := Sprite2D.new()
@@ -873,112 +897,21 @@ func spawn_sheet_vfx(tex_path: String, cols: int, rows: int, sf: int, ef: int, p
 	sp.frame = sf
 	sp.global_position = pos
 	sp.scale = Vector2(float(dir) * sc, sc)
-	fx_layer.add_child(sp)
-	var tw := create_tween()
-	tw.tween_method(func(v: float): sp.frame = clampi(int(round(v)), sf, ef), float(sf), float(ef), dur)
+	vfx.sprite_layer.add_child(sp)
+	var tw := sp.create_tween()
+	tw.tween_method(func(v: float):
+		if is_instance_valid(sp):
+			sp.frame = clampi(int(round(v)), sf, ef)
+	, float(sf), float(ef), dur)
 	tw.tween_callback(sp.queue_free)
 
-func _draw_world_layer() -> void:
-	var w: float = float(current_stage.get("width", 2000.0))
-	var amb: Color = current_stage.get("ambient", Color(0, 0, 0, 0))
-	if amb.a > 0.01:
-		world_draw.draw_rect(Rect2(0, 0, w, 340), amb)
-	# 地面石阶与上沿高光边
-	var gcol: Color = current_stage.get("ground_color", Color("#2a2c36"))
-	var tcol: Color = current_stage.get("trim_color", Color("#525866"))
-	world_draw.draw_rect(Rect2(0, BladeData.GROUND_Y, w, 90), gcol)
-	world_draw.draw_rect(Rect2(0, BladeData.GROUND_Y, w, 4), tcol)
-	# 单向可跃上木台 / 石阶
-	for pl in current_stage.get("platforms", []):
-		var r := Rect2(float(pl["x"]), float(pl["y"]), float(pl["w"]), 7.0)
-		world_draw.draw_rect(r, pl["col"])
-		world_draw.draw_rect(Rect2(r.position.x, r.position.y, r.size.x, 2.0), Color(0.92, 0.90, 0.82, 0.72))
-	# 交互地标可视化（神社朱红鸟居 / 供刀石台光柱 / 刀冢石碑）
-	var bob: float = sin(elapsed * 4.0) * 3.0
-	for it in current_stage.get("interactables", []):
-		var ix: float = float(it["x"])
-		var iy: float = float(it["y"])
-		var k: String = String(it["kind"])
-		if k == "shrine":
-			world_draw.draw_rect(Rect2(ix - 18, iy - 38, 4, 38), Color("#a8241d"))
-			world_draw.draw_rect(Rect2(ix + 14, iy - 38, 4, 38), Color("#a8241d"))
-			world_draw.draw_rect(Rect2(ix - 24, iy - 42, 48, 5), Color("#c9382c"))
-		elif k in ["dansuiAltar", "yoruhaAltar", "chanshiyuAltar", "shanlanAltar"]:
-			var acol := Color("#7ec4eb") if k == "shanlanAltar" else (Color("#b6f25c") if k == "chanshiyuAltar" else (Color("#a67db8") if k == "yoruhaAltar" else Color("#9ec9d6")))
-			world_draw.draw_rect(Rect2(ix - 16, iy - 10, 32, 10), Color("#383d46"))
-			world_draw.draw_circle(Vector2(ix, iy - 28.0 + bob), 5.0, acol)
-			world_draw.draw_line(Vector2(ix - 14, iy - 28.0 + bob), Vector2(ix + 14, iy - 28.0 + bob), Color.WHITE, 2.0)
-		elif k in ["mound", "hiddenSoul", "hiddenSoulCh2"]:
-			world_draw.draw_rect(Rect2(ix - 6, iy - 22, 12, 22), Color("#585e68"))
-			if k != "mound":
-				world_draw.draw_circle(Vector2(ix, iy - 30.0 + bob), 4.0, Color("#e0533c"))
-		elif k in ["northGate", "duanfengGate", "waterfallLock"]:
-			world_draw.draw_rect(Rect2(ix - 22, iy - 52, 5, 52), Color("#a8241d"))
-			world_draw.draw_rect(Rect2(ix + 17, iy - 52, 5, 52), Color("#a8241d"))
-			world_draw.draw_rect(Rect2(ix - 28, iy - 56, 56, 6), Color("#c9382c"))
-
-func _draw_fx_layer() -> void:
-	# 墨染直墨痕
-	for ic in ink_cuts:
-		if float(ic["delay"]) > 0.0: continue
-		var t: float = clampf(float(ic["life"]) / float(ic["max"]), 0.0, 1.0)
-		var dp: float = clampf((float(ic["max"]) - float(ic["life"])) / 0.045, 0.0, 1.0)
-		var p0: Vector2 = ic["p0"]
-		var p1: Vector2 = p0.lerp(ic["p1"], dp)
-		var a: float = minf(1.0, t * 1.8)
-		fx_layer.draw_line(p0, p1, Color(0.95, 0.93, 0.88, a * 0.75), 4.0)
-		fx_layer.draw_line(p0, p1, Color(0.04, 0.05, 0.07, a * 0.96), 2.4)
-
-	# 山岚长按 K 脚下像素蓄力槽
-	if saku.shanlan_charging:
-		var bw := 36.0
-		var bx: float = saku.global_position.x - bw * 0.5
-		var by: float = saku.global_position.y + 5.0
-		fx_layer.draw_rect(Rect2(bx - 1, by - 1, bw + 2, 5), Color(0.05, 0.06, 0.08, 0.9))
-		fx_layer.draw_rect(Rect2(bx, by, maxf(2.0, bw * saku.shanlan_charge_ratio), 3), Color("#edf9ff") if saku.shanlan_charge_ratio >= 0.85 else Color("#6cb8e6"))
-
-	# 投射物（含 20 帧苍蓝山岚龙卷、裂风波、骤雨声波环、刀雨/风柱预警、弓箭与竹针）
-	for pr in projectiles:
-		var kind: String = String(pr["kind"])
-		var pos := Vector2(float(pr["x"]), float(pr["y"]))
-		if kind == "windVortex" and _tornado_tex != null:
-			var fidx: int = int(elapsed * 14.0) % 20
-			var c: int = fidx % 5
-			var r: int = int(fidx / 5)
-			var src := Rect2(c * 196.0, r * 168.0, 196.0, 168.0)
-			var dst := Rect2(pos.x - 74.0, pos.y - 114.0, 148.0, 126.0)
-			fx_layer.draw_texture_rect_region(_tornado_tex, dst, src, Color(1, 1, 1, minf(1.0, float(pr["life"]) * 2.5)))
-		elif kind == "galeWave" and _gale_wave_tex != null:
-			var scx: float = float(pr.get("facing", 1))
-			var dst := Rect2(pos.x - 36.0 * scx, pos.y - 32.0, 72.0 * scx, 64.0)
-			fx_layer.draw_texture_rect(_gale_wave_tex, dst, false, Color(1, 1, 1, minf(1.0, float(pr["life"]) * 2.5)))
-		elif kind == "waterWave":
-			fx_layer.draw_arc(pos, float(pr["radius"]), -1.1, 1.1, 14, Color("#9ec9d6"), 4.0)
-		elif kind == "sonicPulse":
-			var a: float = clampf(float(pr["life"]) / maxf(0.01, float(pr["max_life"])), 0.0, 1.0)
-			fx_layer.draw_arc(pos, float(pr["cur_r"]), 0.0, TAU, 36, Color(0.71, 0.95, 0.36, a * 0.95), 3.0)
-			fx_layer.draw_arc(pos, maxf(4.0, float(pr["cur_r"]) * 0.82), 0.0, TAU, 30, Color(1.0, 0.96, 0.66, a * 0.85), 1.6)
-		elif kind == "galePillar" or kind == "bladeRain":
-			if not bool(pr["exploded"]):
-				var rad: float = float(pr["radius"])
-				var wc := Color("#6cb8e6") if kind == "galePillar" else Color("#e0533c")
-				fx_layer.draw_rect(Rect2(pos.x - rad, pos.y - 4.0, rad * 2.0, 5.0), wc)
-		elif kind == "arrow" or kind == "cicadaNeedle":
-			var vdir: Vector2 = Vector2(float(pr["vx"]), float(pr["vy"])).normalized()
-			var col := Color("#b6f25c") if kind == "cicadaNeedle" else Color("#f2ece0")
-			fx_layer.draw_line(pos - vdir * 10.0, pos + vdir * 8.0, col, 2.2)
-		elif kind == "inkRibbon":
-			var vdir: Vector2 = Vector2(float(pr["vx"]), float(pr["vy"])).normalized()
-			fx_layer.draw_line(pos - vdir * 26.0, pos, Color("#f2ece0"), 4.2)
-			fx_layer.draw_line(pos - vdir * 26.0, pos, Color("#0b0c12"), 2.4)
-
-	# 天气粒子（晴天漂浮竹叶 / 雨丝 / 灰烬）
+func _draw_weather_layer() -> void:
 	for wp in weather_pts:
 		var pos := Vector2(float(wp["x"]), float(wp["y"]))
 		var k: String = String(wp["kind"])
 		if k == "rain":
-			fx_layer.draw_line(pos, pos + Vector2(-3.0, 14.0), wp["col"], 1.2)
+			weather_layer.draw_line(pos, pos + Vector2(-3.0, 14.0), wp["col"], 1.2)
 		elif k == "leaf":
-			fx_layer.draw_rect(Rect2(pos.x, pos.y, 4.0, 2.0), wp["col"])
+			weather_layer.draw_rect(Rect2(pos.x, pos.y, 4.0, 2.0), wp["col"])
 		else:
-			fx_layer.draw_rect(Rect2(pos.x, pos.y, 2.2, 2.2), wp["col"])
+			weather_layer.draw_rect(Rect2(pos.x, pos.y, 2.4, 2.4), wp["col"])

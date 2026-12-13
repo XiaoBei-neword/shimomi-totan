@@ -3,11 +3,15 @@ extends CanvasLayer
 ## 含：标题页、序章、局内 HUD、世界坐标投影标签/伤害字/书法字印、Boss 血条、刀语浮条、
 ##     和纸立绘对话框、火取锻铺、全境舆图驿传 & 十二刀谱、暂停、死亡与双章结局界面
 
+const VfxManagerScript := preload("res://scripts/vfx_manager.gd")
+
 var main: Node2D
 var root: Control
 
 # 顶层屏幕容器
 var title_layer: Control
+var title_fx: Control
+var title_embers: Array[Dictionary] = []
 var prologue_layer: Control
 var hud_layer: Control
 var world_text_layer: Control
@@ -19,21 +23,33 @@ var controls_layer: Control
 var death_layer: Control
 var ending_layer: Control
 var setsuna_overlay: ColorRect
+var setsuna_mat: ShaderMaterial
+var setsuna_strength := 0.0
+var flash_rect: ColorRect
+var flash_timer := 0.0
+var flash_max := 0.09
 var iai_bars_top: ColorRect
 var iai_bars_bot: ColorRect
+var iai_bar_prog := 0.0
+var iai_kanji_lbl: Label
+var iai_kanji_timer := 0.0
 
 # 序章控件
 var pro_bg: TextureRect
 var pro_step: Label
 var pro_text: Label
+var pro_zoom_t := 0.0
 
 # HUD 控件
 var hp_bar: ProgressBar
+var hp_trail_bar: ProgressBar
+var hp_trail_val := 100.0
 var hp_num: Label
 var ki_bar: ProgressBar
 var ki_num: Label
 var fy_label: Label
-var fy_pips: Array[ColorRect] = []
+var fy_boxes: Array[PanelContainer] = []
+var fy_fills: Array[ColorRect] = []
 var stance_lbl: Label
 var blade_box: HBoxContainer
 var med_lbl: Label
@@ -43,9 +59,13 @@ var wallet_lbl: Label
 var map_btn: Button
 var zone_lbl: Label
 var obj_lbl: Label
+var tut_panel: PanelContainer
+var tut_lbl: Label
 var toast_panel: PanelContainer
 var toast_lbl: Label
 var toast_timer := 0.0
+var interact_badge: PanelContainer
+var interact_badge_lbl: Label
 
 # Boss 血条与刀语
 var boss_panel: PanelContainer
@@ -53,6 +73,8 @@ var boss_seal: Label
 var boss_name_lbl: Label
 var boss_hp_lbl: Label
 var boss_bar: ProgressBar
+var boss_trail_bar: ProgressBar
+var boss_trail_val := 300.0
 
 var voice_panel: PanelContainer
 var voice_speaker: Label
@@ -107,26 +129,35 @@ func setup(main_ref: Node2D) -> void:
 	root.theme = BladeData.get_ui_theme()
 	add_child(root)
 
-	# 刹那褪色留朱滤镜 + 居合上下电影黑边
+	# 刹那 GLSL 褪色留朱滤镜 + 居合受击白闪 + 居合电影上下黑边 + 居合巨幅书法字印
 	setsuna_overlay = ColorRect.new()
 	setsuna_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	setsuna_overlay.color = Color(0.08, 0.09, 0.14, 0.34)
+	setsuna_overlay.color = Color.WHITE
+	setsuna_mat = VfxManagerScript.create_setsuna_material()
+	setsuna_overlay.material = setsuna_mat
 	setsuna_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	setsuna_overlay.visible = false
 	root.add_child(setsuna_overlay)
 
+	flash_rect = ColorRect.new()
+	flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash_rect.color = Color(1, 1, 1, 0)
+	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash_rect.visible = false
+	root.add_child(flash_rect)
+
 	iai_bars_top = ColorRect.new()
 	iai_bars_top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	iai_bars_top.offset_bottom = 84.0
-	iai_bars_top.color = Color(0.03, 0.03, 0.05, 0.90)
+	iai_bars_top.offset_bottom = 0.0
+	iai_bars_top.color = Color(0.03, 0.03, 0.05, 0.94)
 	iai_bars_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	iai_bars_top.visible = false
 	root.add_child(iai_bars_top)
 
 	iai_bars_bot = ColorRect.new()
 	iai_bars_bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	iai_bars_bot.offset_top = -84.0
-	iai_bars_bot.color = Color(0.03, 0.03, 0.05, 0.90)
+	iai_bars_bot.offset_top = 0.0
+	iai_bars_bot.color = Color(0.03, 0.03, 0.05, 0.94)
 	iai_bars_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	iai_bars_bot.visible = false
 	root.add_child(iai_bars_bot)
@@ -135,6 +166,28 @@ func setup(main_ref: Node2D) -> void:
 	world_text_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	world_text_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(world_text_layer)
+
+	# 精美和纸描金 [E] 世界交互浮标
+	interact_badge = PanelContainer.new()
+	interact_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interact_badge.add_theme_stylebox_override("panel", BladeData.make_panel_style(Color(0.06, 0.07, 0.11, 0.94), Color("#d6b667"), 2, 14, 5))
+	interact_badge.visible = false
+	interact_badge_lbl = _lbl("", 15, Color("#fff3d1"), HORIZONTAL_ALIGNMENT_CENTER)
+	interact_badge.add_child(interact_badge_lbl)
+	world_text_layer.add_child(interact_badge)
+
+	# 居合 3 层居中巨幅书法字印
+	iai_kanji_lbl = _lbl("", 66, Color("#e0533c"), HORIZONTAL_ALIGNMENT_CENTER)
+	iai_kanji_lbl.set_anchors_preset(Control.PRESET_CENTER)
+	iai_kanji_lbl.offset_left = -360.0
+	iai_kanji_lbl.offset_right = 360.0
+	iai_kanji_lbl.offset_top = -140.0
+	iai_kanji_lbl.offset_bottom = -20.0
+	iai_kanji_lbl.add_theme_constant_override("outline_size", 8)
+	iai_kanji_lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.04, 0.07, 0.96))
+	iai_kanji_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	iai_kanji_lbl.visible = false
+	root.add_child(iai_kanji_lbl)
 
 	_build_hud()
 	_build_title()
@@ -188,8 +241,22 @@ func _build_title() -> void:
 
 	var shade := ColorRect.new()
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.color = Color(0.04, 0.05, 0.08, 0.56)
+	shade.color = Color(0.04, 0.05, 0.08, 0.50)
 	title_layer.add_child(shade)
+
+	# 标题页动态细雨与蚀月火烬漂浮层
+	title_fx = Control.new()
+	title_fx.set_anchors_preset(Control.PRESET_FULL_RECT)
+	title_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_fx.draw.connect(_draw_title_fx)
+	title_layer.add_child(title_fx)
+	title_embers.clear()
+	for i in range(44):
+		title_embers.append({
+			"x": randf() * 1280.0, "y": randf() * 720.0,
+			"vx": randf_range(-28.0, -8.0), "vy": randf_range(-42.0, -14.0) if i < 22 else randf_range(260.0, 420.0),
+			"ember": i < 22, "sz": randf_range(2.2, 4.5), "ph": randf() * TAU
+		})
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -328,9 +395,19 @@ func _build_hud() -> void:
 	var r1 := HBoxContainer.new()
 	r1.add_theme_constant_override("separation", 8)
 	r1.add_child(_lbl("命", 16, Color("#e86350")))
-	hp_bar = _make_bar(Color("#c9382c"), Color("#1a1c24"), 15.0)
-	hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	r1.add_child(hp_bar)
+	var hp_wrap := Control.new()
+	hp_wrap.custom_minimum_size = Vector2(180, 16)
+	hp_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hp_trail_bar = _make_bar(Color("#f2c86b"), Color("#1a1c24"), 16.0)
+	hp_trail_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hp_wrap.add_child(hp_trail_bar)
+	hp_bar = _make_bar(Color("#c9382c"), Color(0, 0, 0, 0), 16.0)
+	hp_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var hp_bg_clear := StyleBoxFlat.new()
+	hp_bg_clear.bg_color = Color(0, 0, 0, 0)
+	hp_bar.add_theme_stylebox_override("background", hp_bg_clear)
+	hp_wrap.add_child(hp_bar)
+	r1.add_child(hp_wrap)
 	hp_num = _lbl("100/100", 15, Color("#f2ece0"), HORIZONTAL_ALIGNMENT_RIGHT)
 	hp_num.custom_minimum_size = Vector2(68, 0)
 	r1.add_child(hp_num)
@@ -351,12 +428,26 @@ func _build_hud() -> void:
 	r3.add_theme_constant_override("separation", 8)
 	fy_label = _lbl("锋意", 15, Color("#d6b667"))
 	r3.add_child(fy_label)
+	fy_boxes.clear()
+	fy_fills.clear()
 	for i in range(3):
-		var pip := ColorRect.new()
-		pip.custom_minimum_size = Vector2(26, 12)
-		pip.color = Color("#242834")
-		r3.add_child(pip)
-		fy_pips.append(pip)
+		var box := PanelContainer.new()
+		box.custom_minimum_size = Vector2(32, 14)
+		box.add_theme_stylebox_override("panel", BladeData.make_panel_style(Color("#191c25"), Color("#6d675c"), 1, 1, 1))
+		var holder := Control.new()
+		holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var fill := ColorRect.new()
+		fill.anchor_top = 0.0
+		fill.anchor_bottom = 1.0
+		fill.anchor_left = 0.0
+		fill.anchor_right = 0.0
+		fill.color = Color("#e0533c")
+		holder.add_child(fill)
+		box.add_child(holder)
+		r3.add_child(box)
+		fy_boxes.append(box)
+		fy_fills.append(fill)
 	var spc := Control.new()
 	spc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r3.add_child(spc)
@@ -415,13 +506,27 @@ func _build_hud() -> void:
 	obj_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	zvb.add_child(obj_lbl)
 
-	# 顶部中央刀语浮条（永不遮挡地面角色！）
+	# 顶部中央情境教学指引条（不弹大窗，随佩刀与进度自动隐去）
+	tut_panel = PanelContainer.new()
+	tut_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	tut_panel.offset_left = -260.0
+	tut_panel.offset_right = 260.0
+	tut_panel.offset_top = 18.0
+	tut_panel.offset_bottom = 52.0
+	tut_panel.visible = false
+	tut_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tut_panel.add_theme_stylebox_override("panel", BladeData.make_panel_style(Color(0.06, 0.08, 0.12, 0.84), Color(0.84, 0.71, 0.40, 0.65), 1, 14, 5))
+	hud_layer.add_child(tut_panel)
+	tut_lbl = _lbl("", 14, Color("#f2e4c2"), HORIZONTAL_ALIGNMENT_CENTER)
+	tut_panel.add_child(tut_lbl)
+
+	# 顶部中央刀语浮条（位于左右 HUD 之间，绝不遮挡地面角色与居中居合大字！）
 	voice_panel = PanelContainer.new()
 	voice_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	voice_panel.offset_left = -240.0
-	voice_panel.offset_right = 240.0
-	voice_panel.offset_top = 128.0
-	voice_panel.offset_bottom = 196.0
+	voice_panel.offset_left = -225.0
+	voice_panel.offset_right = 225.0
+	voice_panel.offset_top = 18.0
+	voice_panel.offset_bottom = 94.0
 	voice_panel.visible = false
 	voice_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_layer.add_child(voice_panel)
@@ -455,9 +560,19 @@ func _build_hud() -> void:
 	boss_hp_lbl = _lbl("300 / 300", 16, Color("#e8dcc4"), HORIZONTAL_ALIGNMENT_RIGHT)
 	bhd.add_child(boss_hp_lbl)
 	bvb.add_child(bhd)
-	boss_bar = _make_bar(Color("#d93c2e"), Color("#1b1d26"), 14.0)
-	boss_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bvb.add_child(boss_bar)
+	var boss_wrap := Control.new()
+	boss_wrap.custom_minimum_size = Vector2(0, 15)
+	boss_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	boss_trail_bar = _make_bar(Color("#f2c86b"), Color("#1b1d26"), 15.0)
+	boss_trail_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	boss_wrap.add_child(boss_trail_bar)
+	boss_bar = _make_bar(Color("#d93c2e"), Color(0, 0, 0, 0), 15.0)
+	boss_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var b_clear := StyleBoxFlat.new()
+	b_clear.bg_color = Color(0, 0, 0, 0)
+	boss_bar.add_theme_stylebox_override("background", b_clear)
+	boss_wrap.add_child(boss_bar)
+	bvb.add_child(boss_wrap)
 
 	# 底部居中提示 Toast + 键位栏
 	toast_panel = PanelContainer.new()
@@ -910,8 +1025,39 @@ func set_screen(scr: String) -> void:
 func show_prologue(idx: int) -> void:
 	var item: Dictionary = BladeData.PROLOGUE_SCREENS[clampi(idx, 0, BladeData.PROLOGUE_SCREENS.size() - 1)]
 	pro_bg.texture = BladeData.load_tex(String(item["bg"]))
+	pro_bg.pivot_offset = Vector2(640.0, 360.0)
+	pro_bg.scale = Vector2(1.0, 1.0)
+	pro_zoom_t = 0.0
 	pro_step.text = String(item["step"])
 	pro_text.text = String(item["text"])
+
+func trigger_screen_flash(dur: float = 0.09, col: Color = Color(1.0, 0.98, 0.94, 0.72)) -> void:
+	if not bool(main.settings.get("flash", true)):
+		return
+	flash_max = maxf(0.02, dur)
+	flash_timer = flash_max
+	flash_rect.color = col
+	flash_rect.visible = true
+
+func show_iai_kanji(word: String, col: Color) -> void:
+	iai_kanji_lbl.text = word
+	iai_kanji_lbl.add_theme_color_override("font_color", col)
+	iai_kanji_lbl.modulate = Color(1, 1, 1, 1)
+	iai_kanji_lbl.pivot_offset = Vector2(360.0, 60.0)
+	iai_kanji_lbl.scale = Vector2(1.32, 1.32)
+	iai_kanji_lbl.visible = true
+	iai_kanji_timer = 0.88
+
+func _draw_title_fx() -> void:
+	for em in title_embers:
+		var pos := Vector2(float(em["x"]), float(em["y"]))
+		if bool(em["ember"]):
+			var fl: float = 0.55 + 0.45 * sin(main.elapsed * 4.2 + float(em["ph"]))
+			var sz: float = float(em["sz"])
+			title_fx.draw_circle(pos, sz * 1.9, Color(0.88, 0.30, 0.22, 0.18 * fl))
+			title_fx.draw_circle(pos, sz * 0.72, Color(1.0, 0.82, 0.48, 0.82 * fl))
+		else:
+			title_fx.draw_line(pos, pos + Vector2(-5.0, 26.0), Color(0.75, 0.84, 0.92, 0.22), 1.3)
 
 func show_toast(msg: String, dur: float = 2.4) -> void:
 	toast_lbl.text = msg
@@ -1100,10 +1246,34 @@ func render_map() -> void:
 		board.add_theme_stylebox_override("panel", BladeData.make_panel_style(Color("#e8dec8"), Color("#524a3e"), 2, 22, 18))
 		map_content.add_child(board)
 
+		# 古舆图水墨连线底图
+		var map_canvas := Control.new()
+		map_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+		map_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		map_canvas.draw.connect(func():
+			var sz: Vector2 = map_canvas.size
+			if sz.x < 100.0: return
+			var ink := Color(0.28, 0.24, 0.19, 0.42)
+			var red_ink := Color(0.68, 0.19, 0.16, 0.55)
+			# 下排第一章主路（柊町 — 雨哭岭 — 瀑布洞）
+			map_canvas.draw_line(Vector2(sz.x * 0.16, sz.y * 0.82), Vector2(sz.x * 0.84, sz.y * 0.82), red_ink, 3.0)
+			# 中排（锈钟堂 — 风岚竹岗 — 断风亭）
+			map_canvas.draw_line(Vector2(sz.x * 0.16, sz.y * 0.52), Vector2(sz.x * 0.84, sz.y * 0.52), red_ink, 3.0)
+			# 纵向连线（柊町 ↑ 锈钟堂；雨哭岭 ↑ 风岚竹岗；锈钟堂 ↑ 后续区域）
+			map_canvas.draw_line(Vector2(sz.x * 0.16, sz.y * 0.82), Vector2(sz.x * 0.16, sz.y * 0.20), ink, 2.5)
+			map_canvas.draw_line(Vector2(sz.x * 0.50, sz.y * 0.82), Vector2(sz.x * 0.50, sz.y * 0.20), ink, 2.5)
+			map_canvas.draw_line(Vector2(sz.x * 0.84, sz.y * 0.52), Vector2(sz.x * 0.84, sz.y * 0.20), ink, 2.5)
+		)
+		board.add_child(map_canvas)
+
 		var outer_vb := VBoxContainer.new()
 		outer_vb.add_theme_constant_override("separation", 14)
 		board.add_child(outer_vb)
 
+		var region_blades := {
+			"hiiragi_town": "cangfeng", "ukoku_ridge": "dansui", "waterfall_cave": "yoruha",
+			"fenglan_bamboo_ridge": "shanlan", "duanfeng_pavilion": "chanshiyu"
+		}
 		var rows := [
 			{"title": "后续章节 · 迷雾封印区域（待开放）", "ids": ["akaro_forge_city", "shirasagi_ferry", "mufeng_keep"]},
 			{"title": "第二章《风岚听蝉》晴天武侠竹林 & 第一章终幕", "ids": ["rust_bell_hall", "fenglan_bamboo_ridge", "duanfeng_pavilion"]},
@@ -1131,21 +1301,52 @@ func render_map() -> void:
 				var is_open: bool = bool(reg["playable"]) and (lock_flag.is_empty() or bool(main.flags.get(lock_flag, false)))
 				var is_cur: bool = String(reg["stage"]) == main.current_stage_id
 				var btn := Button.new()
-				var status := "【当前所在】" if is_cur else ("【点击驿传前往】" if is_open else "【未解锁】")
-				btn.text = "%s\n%s\n%s" % [String(reg["name"]), status, String(reg["hint"])]
 				btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
-				btn.add_theme_font_size_override("font_size", 14)
+				btn.clip_contents = true
 				btn.disabled = not is_open or is_cur
 				if is_cur:
 					btn.add_theme_stylebox_override("disabled", BladeData.make_btn_style(Color(0.64, 0.16, 0.14, 0.98), Color("#ffd878"), 2))
-					btn.add_theme_color_override("font_disabled_color", Color("#fff7e2"))
 				elif is_open:
 					btn.add_theme_stylebox_override("normal", BladeData.make_btn_style(Color(0.11, 0.18, 0.24, 0.96), Color("#7ec4eb"), 2))
-					btn.add_theme_color_override("font_color", Color("#f2ece0"))
 				else:
 					btn.add_theme_stylebox_override("disabled", BladeData.make_btn_style(Color(0.32, 0.33, 0.36, 0.90), Color("#7c7970"), 1))
-					btn.add_theme_color_override("font_disabled_color", Color("#e2ddd2"))
+
+				var cvb := VBoxContainer.new()
+				cvb.set_anchors_preset(Control.PRESET_FULL_RECT)
+				cvb.alignment = BoxContainer.ALIGNMENT_CENTER
+				cvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				cvb.add_theme_constant_override("separation", 3)
+				btn.add_child(cvb)
+
+				var hdr := HBoxContainer.new()
+				hdr.alignment = BoxContainer.ALIGNMENT_CENTER
+				hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				hdr.add_theme_constant_override("separation", 6)
+				var bkey: String = String(region_blades.get(String(rid), ""))
+				if not bkey.is_empty() and BladeData.BLADES.has(bkey):
+					var bicon := TextureRect.new()
+					bicon.texture = BladeData.load_tex(String(BladeData.BLADES[bkey]["icon"]))
+					bicon.custom_minimum_size = Vector2(44, 18)
+					bicon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					bicon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+					bicon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					hdr.add_child(bicon)
+				var l_name := _lbl(String(reg["name"]), 15, Color("#fff7e2") if is_cur else (Color("#f2ece0") if is_open else Color("#e2ddd2")), HORIZONTAL_ALIGNMENT_CENTER)
+				l_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				hdr.add_child(l_name)
+				cvb.add_child(hdr)
+
+				var status := "【当前所在】" if is_cur else ("【点击驿传前往】" if is_open else "【未解锁】")
+				var l_st := _lbl(status, 13, Color("#ffd878") if is_cur else (Color("#8fd4f5") if is_open else Color("#d2ccc0")), HORIZONTAL_ALIGNMENT_CENTER)
+				l_st.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				cvb.add_child(l_st)
+
+				var l_hint := _lbl(String(reg["hint"]), 12, Color("#f0e8d8") if (is_cur or is_open) else Color("#ccc6ba"), HORIZONTAL_ALIGNMENT_CENTER)
+				l_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				l_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				cvb.add_child(l_hint)
+
 				var st_id: String = String(reg["stage"])
 				btn.pressed.connect(func():
 					SfxSynth.play_ui_click()
@@ -1270,6 +1471,22 @@ func add_floating_text(world_pos: Vector2, text: String, col: Color, sz: int = 1
 	floating_texts.append({"pos": world_pos, "text": text, "col": col, "sz": sz, "life": dur, "max": dur, "rise": rise})
 
 func update_hud(delta: float) -> void:
+	# 1. 标题页蚀月火烬与雨丝动态演化
+	if title_layer.visible and title_fx != null:
+		for em in title_embers:
+			em["x"] = float(em["x"]) + float(em["vx"]) * delta
+			em["y"] = float(em["y"]) + float(em["vy"]) * delta
+			if float(em["x"]) < -16.0: em["x"] = 1296.0
+			if float(em["y"]) < -16.0: em["y"] = 736.0
+			if float(em["y"]) > 736.0: em["y"] = -16.0
+		title_fx.queue_redraw()
+
+	# 2. 序章 Ken Burns 缓慢拉镜
+	if prologue_layer.visible and pro_bg != null:
+		pro_zoom_t = minf(1.0, pro_zoom_t + delta * 0.08)
+		var sc: float = 1.0 + pro_zoom_t * 0.07
+		pro_bg.scale = Vector2(sc, sc)
+
 	if toast_timer > 0.0:
 		toast_timer -= delta
 		if toast_timer <= 0.0:
@@ -1279,10 +1496,39 @@ func update_hud(delta: float) -> void:
 		if voice_timer <= 0.0:
 			voice_panel.visible = false
 
-	setsuna_overlay.visible = main.setsuna_timer > 0.0
+	# 3. 刹那 GLSL 着色器强度平滑过渡 + 闪白衰减 + 居合黑边与书法大字
+	var target_s: float = 0.88 if main.setsuna_timer > 0.0 else 0.0
+	setsuna_strength = move_toward(setsuna_strength, target_s, delta * (7.0 if target_s > setsuna_strength else 4.5))
+	setsuna_overlay.visible = setsuna_strength > 0.01
+	if setsuna_overlay.visible and setsuna_mat != null:
+		setsuna_mat.set_shader_parameter("strength", setsuna_strength)
+		var bc: Color = main.saku.get_blade()["smear_color"]
+		setsuna_mat.set_shader_parameter("accent_color", Vector3(bc.r, bc.g, bc.b))
+
+	if flash_timer > 0.0:
+		flash_timer = maxf(0.0, flash_timer - delta)
+		var fa: float = clampf(flash_timer / maxf(0.01, flash_max), 0.0, 1.0)
+		flash_rect.color.a = fa * 0.68
+		flash_rect.visible = flash_timer > 0.0
+	else:
+		flash_rect.visible = false
+
 	var show_iai: bool = main.iai_freeze_timer > 0.0
-	iai_bars_top.visible = show_iai
-	iai_bars_bot.visible = show_iai
+	iai_bar_prog = move_toward(iai_bar_prog, 1.0 if show_iai else 0.0, delta * 9.0)
+	var bar_h: float = 82.0 * iai_bar_prog
+	iai_bars_top.visible = bar_h > 1.0
+	iai_bars_bot.visible = bar_h > 1.0
+	iai_bars_top.offset_bottom = bar_h
+	iai_bars_bot.offset_top = -bar_h
+
+	if iai_kanji_timer > 0.0:
+		iai_kanji_timer = maxf(0.0, iai_kanji_timer - delta)
+		var ksc: float = move_toward(iai_kanji_lbl.scale.x, 1.0, delta * 2.8)
+		iai_kanji_lbl.scale = Vector2(ksc, ksc)
+		iai_kanji_lbl.modulate.a = clampf(iai_kanji_timer * 2.4, 0.0, 1.0)
+		iai_kanji_lbl.visible = iai_kanji_timer > 0.0
+	else:
+		iai_kanji_lbl.visible = false
 
 	if not hud_layer.visible:
 		return
@@ -1291,15 +1537,39 @@ func update_hud(delta: float) -> void:
 	var b: Dictionary = p.get_blade()
 	hp_bar.max_value = p.max_hp
 	hp_bar.value = p.hp
+	hp_trail_bar.max_value = p.max_hp
+	if hp_trail_val > float(p.hp):
+		hp_trail_val = move_toward(hp_trail_val, float(p.hp), 42.0 * delta)
+	else:
+		hp_trail_val = float(p.hp)
+	hp_trail_bar.value = hp_trail_val
 	hp_num.text = "%d/%d" % [p.hp, p.max_hp]
 	ki_bar.max_value = p.max_ki
 	ki_bar.value = p.ki
 	ki_num.text = "%d/%d" % [int(p.ki), int(p.max_ki)]
 	fy_label.text = String(b["resource"])
 
-	var pip_col: Color = b["smear_color"]
+	# 锋意 / 岚风 / 墨水 3 格实时蓄力进度条 + 满层金边脉动
+	var pip_col: Color = Color("#f2ece0") if p.blade_id == "moran" else b["smear_color"]
+	var interval: float = 1.2 / float(b.get("fengyi_mult", 1.0))
+	var sub_prog: float = clampf(p.fengyi_prog / maxf(0.1, interval), 0.0, 1.0) if p.sheathed else 0.0
+	var full_pulse: bool = p.fengyi >= 3
 	for i in range(3):
-		fy_pips[i].color = pip_col if i < p.fengyi else Color("#242834")
+		var fill: ColorRect = fy_fills[i]
+		var box: PanelContainer = fy_boxes[i]
+		if i < p.fengyi:
+			fill.anchor_right = 1.0
+			fill.color = pip_col
+		elif i == p.fengyi and p.sheathed:
+			fill.anchor_right = sub_prog
+			fill.color = Color(pip_col.r, pip_col.g, pip_col.b, 0.65)
+		else:
+			fill.anchor_right = 0.0
+		var b_col: Color = Color("#ffd878") if full_pulse else (pip_col if i < p.fengyi else Color("#5e5a50"))
+		var sb: StyleBoxFlat = box.get_theme_stylebox("panel") as StyleBoxFlat
+		if sb != null:
+			sb.border_color = b_col
+			sb.set_border_width_all(2 if full_pulse else 1)
 
 	if p.blade_id == "shanlan":
 		if p.shanlan_charging:
@@ -1312,8 +1582,21 @@ func update_hud(delta: float) -> void:
 			stance_lbl.text = "野太刀 · 扛岚"
 			stance_lbl.add_theme_color_override("font_color", Color("#c4e4f5"))
 	else:
-		stance_lbl.text = "收刀蓄势" if p.sheathed else "拔刀"
+		stance_lbl.text = ("满势 · 居合就绪!" if p.fengyi >= 3 else "收刀蓄势") if p.sheathed else "拔刀"
 		stance_lbl.add_theme_color_override("font_color", Color("#ffd878") if p.sheathed else Color("#f2ece0"))
+
+	# 顶部中央情境教学轻提示（无弹窗遮挡）
+	var tut_msg := ""
+	if not main.boss_active and not main.story.active:
+		if p.blade_id == "shanlan" and int(main.telemetry.get("draw_slashes", 0)) < 6:
+			tut_msg = "【山岚】按 [U] 蓄风可接 [J] 裂风 / [I] 苍蓝龙卷聚怪 / 长按 [K] 耗气崩岳"
+		elif main.current_stage_id == "hiiragi_town" and int(main.telemetry.get("draw_slashes", 0)) == 0:
+			tut_msg = "【居合秘诀】按 [U] 收刀蓄满 3 层锋意 → 按 [J] 施展 360° 无敌居合斩（接 [I] 派生燕返）"
+		elif main.current_stage_id == "ukoku_ridge" and int(main.telemetry.get("perfect_dodges", 0)) == 0:
+			tut_msg = "【刹那】敌亮金红预警瞬间按 [L] 闪避触发子弹时间；铁伞僧需用 [K] 重斩破防"
+	tut_panel.visible = not tut_msg.is_empty() and not voice_panel.visible
+	if tut_panel.visible:
+		tut_lbl.text = tut_msg
 
 	# 动态佩刀槽位按钮（支持点击切换！）
 	var owned_count := 0
@@ -1362,8 +1645,15 @@ func update_hud(delta: float) -> void:
 		boss_hp_lbl.text = "%d / %d" % [boss.hp, boss.max_hp]
 		boss_bar.max_value = boss.max_hp
 		boss_bar.value = boss.hp
+		boss_trail_bar.max_value = boss.max_hp
+		if boss_trail_val > float(boss.hp):
+			boss_trail_val = move_toward(boss_trail_val, float(boss.hp), 68.0 * delta)
+		else:
+			boss_trail_val = float(boss.hp)
+		boss_trail_bar.value = boss_trail_val
 	else:
 		boss_panel.visible = false
+		boss_trail_val = 999.0
 
 	_update_world_texts(delta)
 
@@ -1433,16 +1723,17 @@ func _update_world_texts(delta: float) -> void:
 			l.position = spos - Vector2(60, 14)
 			l.custom_minimum_size = Vector2(120, 0)
 
-	# 4. 最近可交互提示 [E]
+	# 4. 最近可交互提示 [E]（和纸描金圆角浮标 + 轻盈上下呼吸动效）
 	if not main.near_interactable.is_empty() and not main.story.active:
 		var it: Dictionary = main.near_interactable
+		var bob_y: float = sin(main.elapsed * 4.5) * 4.0
 		var spos: Vector2 = _world_to_screen(Vector2(float(it["x"]), float(it["y"]) - 72.0))
-		var l: Label = _get_wt_label(idx); idx += 1
-		l.text = "[ E ]  " + String(it["label"])
-		l.add_theme_font_size_override("font_size", 17)
-		l.add_theme_color_override("font_color", Color("#fff2b2"))
-		l.position = spos - Vector2(140, 20)
-		l.custom_minimum_size = Vector2(280, 0)
+		interact_badge.visible = true
+		interact_badge_lbl.text = "[ E ]  " + String(it["label"])
+		interact_badge.reset_size()
+		interact_badge.position = spos - Vector2(interact_badge.size.x * 0.5, interact_badge.size.y + 4.0) + Vector2(0.0, bob_y)
+	else:
+		interact_badge.visible = false
 
 	# 5. 飘字（伤害数字 & 书法大字）
 	for i in range(floating_texts.size() - 1, -1, -1):

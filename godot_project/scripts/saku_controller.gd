@@ -73,6 +73,7 @@ var combo_reset_timer := 0.0
 var attack_stage := 1
 var atk4_second_done := false
 var attack_cd := 0.0
+var draw_cancel_window := 0.0
 var dodge_cd := 0.0
 var invuln_timer := 0.0
 var setsuna_cd := 0.0
@@ -149,6 +150,7 @@ func reset_full() -> void:
 	state = "idle"
 	state_timer = 0.0
 	attack_cd = 0.0
+	draw_cancel_window = 0.0
 	dodge_cd = 0.0
 	invuln_timer = 0.0
 	setsuna_cd = 0.0
@@ -185,6 +187,7 @@ func step(dt: float, allow_input: bool) -> void:
 	anim_time += dt
 	if flash_timer > 0.0: flash_timer = maxf(0.0, flash_timer - dt)
 	if attack_cd > 0.0: attack_cd = maxf(0.0, attack_cd - dt)
+	if draw_cancel_window > 0.0: draw_cancel_window = maxf(0.0, draw_cancel_window - dt)
 	if dodge_cd > 0.0: dodge_cd = maxf(0.0, dodge_cd - dt)
 	if invuln_timer > 0.0: invuln_timer = maxf(0.0, invuln_timer - dt)
 	if setsuna_cd > 0.0: setsuna_cd = maxf(0.0, setsuna_cd - dt)
@@ -214,10 +217,17 @@ func step(dt: float, allow_input: bool) -> void:
 		if fengyi_prog >= interval:
 			fengyi_prog -= interval
 			fengyi += 1
+			var tick_col: Color = b["smear_color"]
 			if blade_id == "shanlan":
 				SfxSynth.play_shanlan_gather(fengyi)
+				main.vfx.spawn_ring(global_position + Vector2(0, -18), 26.0 + float(fengyi) * 8.0, Color("#7ec4eb"), 0.28)
+				main.vfx.spawn_sparks(global_position + Vector2(0, -18), 6 + fengyi * 2, Color("#edf9ff"))
 			else:
 				SfxSynth.play_fengyi_tick(fengyi)
+				main.vfx.spawn_ring(global_position + Vector2(float(facing) * 2.0, -14.0), 18.0 + float(fengyi) * 6.0, tick_col, 0.24)
+				main.vfx.spawn_sparks(global_position + Vector2(float(facing) * 2.0, -14.0), 5 + fengyi * 2, Color("#f2ece0") if blade_id == "moran" else tick_col)
+				if fengyi >= 3:
+					main.spawn_calligraphy("满势", global_position + Vector2(0, -52), Color("#ffd878") if blade_id == "cangfeng" else tick_col)
 
 	if not allow_input:
 		vel.x = move_toward(vel.x, 0.0, 1200.0 * dt)
@@ -301,8 +311,9 @@ func step(dt: float, allow_input: bool) -> void:
 				_start_dodge(mx)
 				_sync_sprite(); _sync_aura(); return
 			var i_now: bool = Input.is_action_just_pressed("blade_art")
-			if i_now and ((state == "draw" and blade_id == "cangfeng") or (state != "art" and prog >= 0.36)):
+			if i_now and ((state == "draw" and blade_id in ["cangfeng", "moran"]) or draw_cancel_window > 0.0 or (state != "art" and prog >= 0.36)):
 				if _perform_blade_art(true):
+					draw_cancel_window = 0.0
 					_sync_sprite(); _sync_aura(); return
 			if prog >= 0.44 and state != "art":
 				if Input.is_action_pressed("move_up") and not sheathed and uppercut_ready and Input.is_action_just_pressed("attack"):
@@ -367,6 +378,8 @@ func _handle_hotkeys() -> void:
 			state_max = 0.38
 			vel.x = 0.0
 			SfxSynth.play_medicine()
+			main.vfx.spawn_pfx("pfx_heal_bloom", global_position + Vector2(0, 2), 1, 0.52, 0.85, 0, 22)
+			main.vfx.spawn_ring(global_position + Vector2(0, -18), 44.0, Color("#9ce88f"), 0.32)
 			main.spawn_dmg_num(global_position + Vector2(0, -44), "+%d 命" % BladeData.MED_HEAL, Color("#9ce88f"))
 
 func _step_free_motion(dt: float) -> void:
@@ -498,6 +511,8 @@ func _start_dodge(mx: float) -> void:
 		facing = 1 if mx > 0.0 else -1
 	vel = Vector2(float(facing) * 335.0, 0.0)
 	SfxSynth.play_slash("yoruha", false)
+	main.vfx.spawn_afterimage(global_position, sprite.frame, facing, get_blade()["smear_color"], 0.24)
+	main.vfx.spawn_sparks(global_position + Vector2(0, -4), 6, Color("#dcd4c4"))
 
 	# 刹那完美闪避检定（受击前 0.20s 内闪避触发 0.9s 子弹时间！）
 	if setsuna_cd <= 0.0:
@@ -525,12 +540,17 @@ func _perform_uppercut() -> void:
 	combo_step = 0
 	SfxSynth.play_jump()
 	SfxSynth.play_slash(blade_id, false, 2)
+	main.vfx.spawn_afterimage(global_position, 10 * 11 + 1, facing, get_blade()["smear_color"], 0.24)
 	if blade_id == "moran":
-		main.add_ink_cut(global_position + Vector2(4 * facing, 4), global_position + Vector2(26 * facing, -96), 0.0, 0.82)
+		main.vfx.spawn_ink_cut(global_position + Vector2(4 * facing, 4), global_position + Vector2(26 * facing, -96), 0.0, 0.82, 3.0, 8.0)
 	elif blade_id == "chanshiyu":
-		main.spawn_sheet_vfx("res://assets/vfx/pfx_chanshiyu_flurry.png", 4, 4, 1, 10, global_position + Vector2(8 * facing, -16), 0.28, 0.82, facing)
+		main.vfx.spawn_pfx("pfx_chanshiyu_flurry", global_position + Vector2(8 * facing, -12), facing, 0.28, 0.82, 1, 10)
 	elif blade_id == "shanlan":
-		main.spawn_sheet_vfx("res://assets/vfx/pfx_shanlan_slash.png", 4, 4, 1, 10, global_position + Vector2(10 * facing, -16), 0.32, 0.95, facing)
+		main.vfx.spawn_pfx("pfx_shanlan_slash", global_position + Vector2(10 * facing, -12), facing, 0.32, 0.95, 1, 10)
+	else:
+		main.vfx.spawn_blade_slash_arc(blade_id, global_position + Vector2(10 * facing, -26), facing, 46.0, PI * 0.88, -0.85, 0.24)
+		if blade_id == "sakura":
+			main.vfx.spawn_sakura_petals(global_position + Vector2(8 * facing, -22), 8)
 
 func _check_uppercut_hits() -> void:
 	var dmg: int = int(round(16.0 * get_level_mult()))
@@ -545,7 +565,7 @@ func _check_uppercut_hits() -> void:
 			if not en.is_boss and en.enemy_type != "dummy" and not en.is_elite:
 				en.vel.y = -185.0
 				en.on_ground = false
-			en.take_damage(dmg, global_position.x, false, 65.0, false)
+			en.take_damage(dmg, global_position.x, false, 65.0, false, false, false, blade_id == "sakura")
 
 func _perform_light_attack() -> void:
 	var b: Dictionary = get_blade()
@@ -576,28 +596,36 @@ func _perform_light_attack() -> void:
 	SfxSynth.play_slash(blade_id, step >= 2, step)
 
 	if blade_id == "moran":
-		main.add_ink_cut(global_position + Vector2(-12 * facing, -20), global_position + Vector2(46 * facing, -12), 0.0, 0.85)
-		main.spawn_static_vfx("res://assets/vfx/vfx_moran_ribbon.png", global_position + Vector2(22 * facing, -18), 0.24, 0.9, facing)
+		main.vfx.spawn_ink_cut(global_position + Vector2(-12 * facing, -20), global_position + Vector2(46 * facing, -12), 0.0, 0.85)
+		main.vfx.spawn_static_vfx("res://assets/vfx/vfx_moran_ribbon.png", global_position + Vector2(22 * facing, -18), 0.24, 0.9, facing)
 	elif blade_id == "sakura":
-		main.spawn_static_vfx("res://assets/vfx/vfx_sakura_slash.png", global_position + Vector2(22 * facing, -18), 0.24, 0.9, facing)
+		main.vfx.spawn_blade_slash_arc("sakura", global_position + Vector2(10 * facing, -18), facing, 48.0 + float(step) * 3.0, PI * 0.86, [-0.25, 0.28, -0.1, 0.0][step], 0.20)
+		main.vfx.spawn_static_vfx("res://assets/vfx/vfx_sakura_slash.png", global_position + Vector2(22 * facing, -18), 0.24, 0.9, facing)
+		main.vfx.spawn_sakura_petals(global_position + Vector2(16 * facing, -18), 5 + step * 2)
 		if step >= 2:
-			main.spawn_static_vfx("res://assets/vfx/vfx_sakura_vortex.png", global_position + Vector2(24 * facing, -18), 0.30, 0.85, facing, 11.0 * facing)
+			main.vfx.spawn_static_vfx("res://assets/vfx/vfx_sakura_vortex.png", global_position + Vector2(24 * facing, -18), 0.30, 0.85, facing, 11.0 * facing)
 	elif blade_id == "chanshiyu":
 		if step == 3:
-			main.spawn_sheet_vfx("res://assets/vfx/pfx_chanshiyu_flurry.png", 4, 4, 1, 14, global_position + Vector2(8 * facing, -18), 0.38, 0.92, facing)
+			main.vfx.spawn_pfx("pfx_chanshiyu_flurry", global_position + Vector2(8 * facing, -12), facing, 0.38, 0.92, 1, 14)
 		else:
-			main.spawn_static_vfx("res://assets/vfx/vfx_chanshiyu_slash.png", global_position + Vector2(24 * facing, -18), 0.20, 0.86, facing, 0.0, Color("#dff98a"))
+			main.vfx.spawn_blade_slash_arc("chanshiyu", global_position + Vector2(10 * facing, -18), facing, 46.0 + float(step) * 3.0, PI * 0.84, [-0.28, 0.28, -0.08, 0.0][step], 0.18)
+			main.vfx.spawn_static_vfx("res://assets/vfx/vfx_chanshiyu_slash.png", global_position + Vector2(24 * facing, -18), 0.20, 0.86, facing, 0.0, Color("#dff98a"))
 	elif blade_id == "shanlan":
 		if step == 3:
-			main.spawn_sheet_vfx("res://assets/vfx/pfx_shanlan_cleave.png", 4, 6, 3, 16, global_position + Vector2(18 * facing, -26), 0.56, 0.90, facing)
+			main.vfx.spawn_pfx("pfx_shanlan_cleave", global_position + Vector2(18 * facing, -16), facing, 0.56, 0.90, 3, 16)
 		elif step == 1:
-			main.spawn_sheet_vfx("res://assets/vfx/pfx_shanlan_sweep.png", 3, 7, 1, 11, global_position + Vector2(10 * facing, -18), 0.36, 0.82, facing)
+			main.vfx.spawn_pfx("pfx_shanlan_sweep", global_position + Vector2(10 * facing, -10), facing, 0.36, 0.82, 1, 11)
 		else:
-			main.spawn_sheet_vfx("res://assets/vfx/pfx_shanlan_slash.png", 4, 4, 1, 11, global_position + Vector2(12 * facing, -22), 0.34, 0.95, facing)
+			main.vfx.spawn_pfx("pfx_shanlan_slash", global_position + Vector2(12 * facing, -14), facing, 0.34, 0.95, 1, 11)
 	else:
-		main.spawn_static_vfx(String(b["vfx"]), global_position + Vector2(22 * facing, -18), 0.22, 0.88 if step < 3 else 1.05, facing)
+		var ang_offs := [-0.30, 0.30, -0.10, 0.0]
+		main.vfx.spawn_blade_slash_arc(blade_id, global_position + Vector2(10 * facing, -18), facing, float(b["light_range"]) * (1.06 if step >= 2 else 0.92), PI * (1.12 if step == 3 else 0.84), float(ang_offs[step]), 0.22 if step >= 2 else 0.17)
+		main.vfx.spawn_static_vfx(String(b["vfx"]), global_position + Vector2(22 * facing, -18), 0.22, 0.88 if step < 3 else 1.05, facing)
 
-	var hits: int = main.hit_enemies_in_front(float(b["light_range"]), 40.0, dmg if step < 3 else int(round(dmg * 0.52)), false, 130.0 if step == 2 else 82.0, step >= 2)
+	if step == 3:
+		main.vfx.spawn_afterimage(global_position, 14 * 11 + 2, facing, b["smear_color"], 0.26)
+
+	var hits: int = main.hit_enemies_in_front(float(b["light_range"]), 40.0, dmg if step < 3 else int(round(dmg * 0.52)), false, 130.0 if step == 2 else 82.0, step >= 2, false, false, blade_id == "sakura")
 	if hits > 0:
 		_on_hit_success(step >= 2)
 
@@ -609,8 +637,11 @@ func _perform_atk4_second_hit() -> void:
 	if not bool(b.get("no_shake", false)):
 		main.add_shake(4.0)
 	if blade_id == "moran":
-		main.add_ink_cut(global_position + Vector2(-8 * facing, -38), global_position + Vector2(48 * facing, -2), 0.0, 0.90)
-	main.hit_enemies_in_front(float(b["light_range"]) + 12.0, 44.0, dmg, false, 200.0, true)
+		main.vfx.spawn_ink_cut(global_position + Vector2(-8 * facing, -38), global_position + Vector2(48 * facing, -2), 0.0, 0.90)
+	else:
+		main.vfx.spawn_blade_slash_arc(blade_id, global_position + Vector2(14 * facing, -18), facing, float(b["light_range"]) + 10.0, PI * 1.05, 0.22, 0.24)
+		main.vfx.spawn_ring(global_position + Vector2(18 * facing, -18), 44.0, b["smear_color"], 0.24)
+	main.hit_enemies_in_front(float(b["light_range"]) + 12.0, 44.0, dmg, false, 200.0, true, false, false, blade_id == "sakura")
 
 func _on_hit_success(heavy: bool) -> void:
 	var b: Dictionary = get_blade()
@@ -644,9 +675,13 @@ func _perform_draw_slash() -> void:
 
 	SfxSynth.play_draw(stacks)
 	if is_iai:
-		invuln_timer = maxf(invuln_timer, 0.45)
+		invuln_timer = maxf(invuln_timer, 0.75)
 		main.trigger_iai_freeze(blade_id)
 		main.story.trigger_blade_voice("iai")
+	else:
+		main.hitstop_timer = maxf(main.hitstop_timer, 0.065)
+		if not bool(b.get("no_shake", false)):
+			main.add_shake(4.5 if stacks >= 2 else 3.0)
 
 	if blade_id == "shanlan":
 		# 野太刀 U蓄风 + J：裂风突斩
@@ -654,8 +689,12 @@ func _perform_draw_slash() -> void:
 		state_timer = 0.34
 		state_max = 0.34
 		vel.x = float(facing) * (175.0 + float(stacks) * 35.0)
-		main.spawn_sheet_vfx("res://assets/vfx/pfx_shanlan_sweep.png", 3, 7, 1, 14, global_position + Vector2(10 * facing, -18), 0.48, 1.05 if is_iai else 0.90, facing)
-		main.hit_enemies_in_front(float(b["draw_range"]) * 0.78, 66.0, int(round(dmg * 0.65)), true, 185.0, true)
+		main.vfx.spawn_pfx("pfx_shanlan_sweep", global_position + Vector2(10 * facing, -10), facing, 0.50, 1.18 if is_iai else 0.92, 1, 14)
+		main.vfx.spawn_blade_slash_arc("shanlan", global_position + Vector2(12 * facing, -20), facing, 88.0 if is_iai else 68.0, PI * 1.15, 0.0, 0.34)
+		main.vfx.spawn_ring(global_position + Vector2(12 * facing, -20), 76.0 if is_iai else 48.0, Color("#7ec4eb"), 0.32)
+		main.vfx.spawn_sparks(global_position + Vector2(14 * facing, -20), 22 if is_iai else 10, Color("#edf9ff"))
+		main.vfx.spawn_afterimage(global_position, 16 * 11 + 1, facing, Color("#7ec4eb"), 0.30)
+		main.hit_enemies_in_front(float(b["draw_range"]) * 0.78, 66.0, int(round(dmg * 0.65)), true, 185.0, true, is_iai)
 		var cnt: int = 3 if stacks >= 3 else (2 if stacks == 2 else 1)
 		for i in range(cnt):
 			main.spawn_projectile({
@@ -669,9 +708,15 @@ func _perform_draw_slash() -> void:
 		state = "draw"
 		state_timer = 0.30
 		state_max = 0.30
+		vel.x = float(facing) * (150.0 + float(stacks) * 24.0)
 		SfxSynth.play_chanshiyu_pulse()
-		main.spawn_sheet_vfx("res://assets/vfx/pfx_chanshiyu_flurry.png", 4, 4, 1, 15, global_position + Vector2(12 * facing, -18), 0.46, 1.20 if is_iai else 0.96, facing)
-		main.hit_enemies_in_front(float(b["draw_range"]), 62.0, int(round(dmg * 0.55)), is_iai, 75.0, true)
+		main.vfx.spawn_pfx("pfx_chanshiyu_flurry", global_position + Vector2(12 * facing, -12), facing, 0.48, 1.24 if is_iai else 0.96, 1, 15)
+		main.vfx.spawn_blade_slash_arc("chanshiyu", global_position + Vector2(14 * facing, -18), facing, 82.0 if is_iai else 62.0, PI * 1.15, 0.0, 0.30)
+		main.vfx.spawn_static_vfx("res://assets/vfx/vfx_chanshiyu_rain.png", global_position + Vector2(28 * facing, -42), 0.56, 1.25 if is_iai else 0.98, facing, 0.0, Color("#eaff9c"))
+		main.vfx.spawn_ring(global_position + Vector2(10 * facing, -18), 72.0 if is_iai else 46.0, Color("#b6f25c"), 0.30)
+		main.vfx.spawn_sparks(global_position + Vector2(18 * facing, -20), 20 if is_iai else 10, Color("#fff5a8"))
+		main.vfx.spawn_afterimage(global_position, 16 * 11 + 1, facing, Color("#b6f25c"), 0.28)
+		main.hit_enemies_in_front(float(b["draw_range"]), 62.0, int(round(dmg * 0.55)), is_iai, 75.0, true, is_iai)
 		var ecnt: int = 7 if stacks >= 3 else (5 if stacks == 2 else 3)
 		for i in range(ecnt):
 			var ex: float = clampf(global_position.x + float(facing) * (44.0 + float(i % 4) * 34.0), 30.0, float(main.current_stage["width"]) - 30.0)
@@ -686,6 +731,8 @@ func _perform_draw_slash() -> void:
 		state = "draw"
 		state_timer = 0.30
 		state_max = 0.30
+		draw_cancel_window = 0.55
+		vel.x = float(facing) * 145.0
 		var ox: Vector2 = global_position + Vector2(42 * facing, -24)
 		var pat := [
 			[Vector2(-42, -26), Vector2(148, -8)], [Vector2(-38, 10), Vector2(62, -16)],
@@ -696,10 +743,13 @@ func _perform_draw_slash() -> void:
 		]
 		var n: int = 10 if stacks >= 3 else (6 if stacks == 2 else 3)
 		for i in range(n):
-			main.add_ink_cut(ox + Vector2(pat[i][0].x * facing, pat[i][0].y), ox + Vector2(pat[i][1].x * facing, pat[i][1].y), float(i) * 0.024, 0.95)
+			main.vfx.spawn_ink_cut(ox + Vector2(pat[i][0].x * facing, pat[i][0].y), ox + Vector2(pat[i][1].x * facing, pat[i][1].y), float(i) * 0.024, 0.98, 3.2 if is_iai else 2.5, 9.0 if is_iai else 7.0)
 		var tier: int = 3 if stacks >= 3 else (2 if stacks == 2 else 1)
-		main.spawn_static_vfx("res://assets/vfx/vfx_moran_emblem%d.png" % tier, ox + Vector2(12 * facing, 0), 0.85, 1.15, 1)
-		main.hit_enemies_in_front(float(b["draw_range"]) + 36.0, 68.0, dmg, is_iai, 70.0, true)
+		main.vfx.spawn_static_vfx("res://assets/vfx/vfx_moran_emblem%d.png" % tier, ox + Vector2(12 * facing, 0), 0.90, 1.25 if is_iai else 1.05, 1, 0.0, Color.WHITE, false, 1.45 if is_iai else 1.18)
+		main.vfx.spawn_ring(ox, 82.0 if is_iai else 50.0, Color("#f2ece0"), 0.34)
+		main.vfx.spawn_sparks(ox, 20 if is_iai else 10, Color("#f2ece0"))
+		main.vfx.spawn_afterimage(global_position, 16 * 11 + 1, facing, Color("#1a1d28"), 0.32)
+		main.hit_enemies_in_front(float(b["draw_range"]) + 36.0, 68.0, dmg, is_iai, 70.0, true, is_iai)
 	elif blade_id == "sakura":
 		var segs: int = 5 if stacks >= 3 else (3 if stacks == 2 else 1)
 		sakura_queue.clear()
@@ -716,28 +766,81 @@ func _perform_draw_slash() -> void:
 			sakura_queue.append(p + Vector2(42 * facing, -70))
 			sakura_queue.append(p + Vector2(138 * facing, -38))
 			sakura_queue.append(p + Vector2(188 * facing, 0))
-			main.spawn_static_vfx("res://assets/vfx/vfx_sakura_moon.png", p + Vector2(85 * facing, -76), 1.45, 1.35, 1)
+			main.vfx.spawn_static_vfx("res://assets/vfx/vfx_sakura_moon.png", p + Vector2(85 * facing, -76), 1.55, 1.45, 1, 0.0, Color.WHITE, true, 1.65)
+			main.vfx.spawn_sakura_petals(p + Vector2(40 * facing, -30), 28)
 		sakura_seg_dmg = maxi(10, int(round(float(dmg) / (2.3 if segs == 5 else (1.6 if segs == 3 else 1.0)))))
 		sakura_is_iai = is_iai
 		state = "sakura_dash"
 		sakura_seg_t = 1.0
-	else:
+	elif blade_id == "cangfeng":
+		# 藏锋：360° 墨朱旋斩 + 3层居合全屏黑红飓环 + 0.55s 派生燕返窗口！
 		state = "draw"
-		state_timer = 0.30
-		state_max = 0.30
-		vel.x = float(facing) * 190.0
-		main.spawn_static_vfx(String(b["vfx"]), global_position + Vector2(26 * facing, -20), 0.34, 1.35 if is_iai else 1.10, facing)
-		if blade_id == "dansui" and is_iai:
+		state_timer = 0.34 if is_iai else 0.28
+		state_max = state_timer
+		draw_cancel_window = 0.55
+		vel.x = float(facing) * (215.0 if is_iai else 175.0)
+		main.vfx.spawn_pfx("pfx_cangfeng_iai", global_position + Vector2(0, 0), facing, 0.52, 1.18 if is_iai else 0.86, 1, 12)
+		main.vfx.spawn_blade_slash_arc("cangfeng", global_position + Vector2(0, -18), facing, 94.0 if is_iai else 68.0, TAU, 0.0, 0.42 if is_iai else 0.28)
+		main.vfx.spawn_static_vfx("res://assets/vfx/vfx_cangfeng_slash.png", global_position + Vector2(22 * facing, -20), 0.36, 1.42 if is_iai else 1.12, facing, 0.0, Color.WHITE, false, 1.68 if is_iai else 1.28)
+		main.vfx.spawn_ring(global_position + Vector2(0, -18), 98.0 if is_iai else 58.0, Color("#e0533c") if is_iai else Color("#ebe5d5"), 0.38)
+		main.vfx.spawn_ink_splash(global_position + Vector2(0, -20), facing, 34 if is_iai else 14, Color("#c23529"))
+		main.vfx.spawn_afterimage(global_position, 16 * 11 + 1, facing, Color("#e0533c"), 0.36)
+		main.hit_enemies_around(float(b["draw_range"]) + (36.0 if is_iai else 6.0), dmg, true, 210.0 if is_iai else 160.0, is_iai)
+	elif blade_id == "dansui":
+		# 断水：宽扇形海浪水刃 + 3层浮世绘巨浪墙推进！
+		state = "draw"
+		state_timer = 0.34 if is_iai else 0.28
+		state_max = state_timer
+		vel.x = float(facing) * 165.0
+		main.vfx.spawn_pfx("pfx_dansui_wave", global_position + Vector2(facing * 36.0, 4), facing, 0.62, 1.14 if is_iai else 0.88, 8, 28)
+		main.vfx.spawn_blade_slash_arc("dansui", global_position + Vector2(facing * 14.0, -20), facing, 90.0 if is_iai else 66.0, PI * 1.18, 0.0, 0.38)
+		main.vfx.spawn_static_vfx("res://assets/vfx/vfx_dansui_wave.png", global_position + Vector2(facing * 34.0, -22), 0.42, 1.38 if is_iai else 1.08, facing, 0.0, Color.WHITE, false, 1.56 if is_iai else 1.22)
+		main.vfx.spawn_ring(global_position + Vector2(facing * 18.0, -18), 78.0 if is_iai else 50.0, Color("#9ec9d6"), 0.34)
+		main.vfx.spawn_ink_splash(global_position + Vector2(facing * 24.0, -20), facing, 24 if is_iai else 12, Color("#9ec9d6"))
+		main.vfx.spawn_afterimage(global_position, 16 * 11 + 1, facing, Color("#699bb0"), 0.32)
+		if is_iai:
 			main.spawn_projectile({
-				"owner": "player", "kind": "waterWave",
-				"x": global_position.x + facing * 24.0, "y": global_position.y - 22.0,
-				"vx": float(facing) * 280.0, "vy": 0.0, "facing": facing,
-				"dmg": int(round(dmg * 0.75)), "radius": 28.0, "life": 0.85, "piercing": true, "guard_break": true
+				"owner": "player", "kind": "waveWall",
+				"x": global_position.x + facing * 28.0, "y": global_position.y - 24.0,
+				"vx": float(facing) * 295.0, "vy": 0.0, "facing": facing,
+				"dmg": int(round(dmg * 0.78)), "radius": 34.0, "life": 0.92, "piercing": true, "guard_break": true
 			})
-		if blade_id == "cangfeng" and is_iai:
-			main.hit_enemies_around(float(b["draw_range"]) + 32.0, dmg, true, 180.0)
-		else:
-			main.hit_enemies_in_front(float(b["draw_range"]), 60.0, dmg, is_iai, 170.0, true)
+		main.hit_enemies_in_front(float(b["draw_range"]) + 16.0, 68.0, dmg, true, 245.0, true, is_iai)
+	elif blade_id == "yoruha":
+		# 夜刃：瞬步穿身残影斩（3层留 3 道紫影 + 3 发暗紫爆裂 + 紫蛾粒子 + 必暴击！）
+		state = "draw"
+		state_timer = 0.28
+		state_max = 0.28
+		invuln_timer = maxf(invuln_timer, 0.36)
+		var min_x: float = 26.0
+		var max_x: float = float(main.current_stage.get("width", 2000.0)) - 26.0
+		if main.boss_active and main.current_stage.has("arena_min_x"):
+			min_x = float(main.current_stage["arena_min_x"]) + 14.0
+			max_x = float(main.current_stage["arena_max_x"]) - 14.0
+		var start_x: float = global_position.x
+		var blink_dist: float = 104.0 if is_iai else (74.0 if stacks == 2 else 56.0)
+		var end_x: float = clampf(start_x + float(facing) * blink_dist, min_x, max_x)
+		var ghosts: int = 3 if is_iai else 1
+		for gi in range(ghosts):
+			var u: float = float(gi) / float(maxi(1, ghosts))
+			var gx: float = lerpf(start_x, end_x, u)
+			main.vfx.spawn_afterimage(Vector2(gx, global_position.y), 16 * 11 + 1, facing, Color("#a67db8"), 0.42 if is_iai else 0.30)
+			main.vfx.spawn_pfx("pfx_yoruha_burst", Vector2(gx + facing * 12.0, global_position.y - 4.0), facing, 0.48, 0.48 if is_iai else 0.38, 6, 30)
+			main.vfx.spawn_sparks(Vector2(gx, global_position.y - 20.0), 10 if is_iai else 6, Color("#d7bde2"), "moth")
+		main.vfx.spawn_blade_slash_arc("yoruha", Vector2((start_x + end_x) * 0.5, global_position.y - 20.0), facing, 76.0 if is_iai else 56.0, PI * 1.15, 0.0, 0.32)
+		main.vfx.spawn_static_vfx("res://assets/vfx/vfx_yoruha_burst.png", Vector2(end_x, global_position.y - 20.0), 0.36, 1.32 if is_iai else 1.0, facing)
+		main.vfx.spawn_ring(Vector2(end_x, global_position.y - 20.0), 74.0 if is_iai else 46.0, Color("#d7bde2"), 0.32)
+		var lo_x: float = minf(start_x, end_x) - 24.0
+		var hi_x: float = maxf(start_x, end_x) + 28.0
+		for en in main.enemies:
+			if en.dead or en.dying: continue
+			if en.global_position.x >= lo_x and en.global_position.x <= hi_x and absf(en.global_position.y - global_position.y) <= 56.0:
+				en.take_damage(dmg, end_x + float(facing) * 20.0, is_iai, 130.0, true, is_iai, true, false)
+				if is_iai and not en.dying and not en.dead:
+					en.marked = true
+					en.mark_timer = 5.0
+		global_position.x = end_x
+		vel.x = float(facing) * 85.0
 
 func _step_sakura_dash(dt: float) -> void:
 	if sakura_seg_t >= 1.0:
@@ -747,17 +850,25 @@ func _step_sakura_dash(dt: float) -> void:
 			return
 		sakura_seg_start = global_position
 		var raw_t: Vector2 = sakura_queue.pop_front()
+		var min_x: float = 26.0
 		var max_x: float = float(main.current_stage.get("width", 2000.0)) - 26.0
-		sakura_seg_target = Vector2(clampf(raw_t.x, 26.0, max_x), minf(BladeData.GROUND_Y, raw_t.y))
+		if main.boss_active and main.current_stage.has("arena_min_x"):
+			min_x = float(main.current_stage["arena_min_x"]) + 14.0
+			max_x = float(main.current_stage["arena_max_x"]) - 14.0
+		sakura_seg_target = Vector2(clampf(raw_t.x, min_x, max_x), minf(BladeData.GROUND_Y, raw_t.y))
 		facing = 1 if sakura_seg_target.x >= sakura_seg_start.x else -1
 		sakura_seg_t = 0.0
 		SfxSynth.play_slash("sakura", false)
-		main.spawn_static_vfx("res://assets/vfx/vfx_sakura_vortex.png", global_position + Vector2(0, -18), 0.30, 1.0, facing, 14.0 * facing)
+		main.vfx.spawn_afterimage(global_position, 19 * 11 + 2, facing, Color("#f7b8cc"), 0.34)
+		main.vfx.spawn_sakura_petals(global_position + Vector2(0, -18), 10)
+		main.vfx.spawn_static_vfx("res://assets/vfx/vfx_sakura_vortex.png", global_position + Vector2(0, -18), 0.30, 1.0, facing, 14.0 * facing)
 	sakura_seg_t = minf(1.0, sakura_seg_t + dt / 0.09)
 	global_position = sakura_seg_start.lerp(sakura_seg_target, 1.0 - pow(1.0 - sakura_seg_t, 2.0))
 	if sakura_seg_t >= 1.0:
-		main.spawn_static_vfx("res://assets/vfx/vfx_sakura_slash.png", global_position + Vector2(0, -18), 0.26, 1.05, facing)
-		main.hit_enemies_around(58.0, sakura_seg_dmg, sakura_is_iai, 85.0)
+		main.vfx.spawn_blade_slash_arc("sakura", global_position + Vector2(0, -18), facing, 60.0, PI * 1.3, 0.0, 0.26)
+		main.vfx.spawn_static_vfx("res://assets/vfx/vfx_sakura_slash.png", global_position + Vector2(0, -18), 0.26, 1.05, facing)
+		main.vfx.spawn_ring(global_position + Vector2(0, -18), 52.0, Color("#f7b8cc"), 0.28)
+		main.hit_enemies_around(58.0, sakura_seg_dmg, sakura_is_iai, 85.0, sakura_is_iai, true)
 
 func _start_heavy_slash(from_cancel: bool) -> void:
 	if blade_id == "shanlan":
@@ -832,7 +943,10 @@ func _release_shanlan_heavy() -> void:
 	var reach: float = 76.0 + power * 60.0 + float(ws) * 14.0
 	SfxSynth.play_shanlan_cleave(minf(1.0, power + float(ws) * 0.25))
 	main.add_shake(8.0 if is_slam else 4.5)
-	main.spawn_sheet_vfx("res://assets/vfx/pfx_shanlan_cleave.png", 4, 6, 3, 21, global_position + Vector2(facing * (14.0 + power * 12.0), -26), 0.76, 0.90 + power * 0.45 + float(ws) * 0.12, facing)
+	main.vfx.spawn_pfx("pfx_shanlan_cleave", global_position + Vector2(facing * (14.0 + power * 12.0), -14), facing, 0.76, 0.92 + power * 0.45 + float(ws) * 0.12, 3, 21)
+	main.vfx.spawn_blade_slash_arc("shanlan", global_position + Vector2(facing * 18.0, -20), facing, 72.0 + power * 36.0, PI * 1.15, 0.0, 0.36)
+	main.vfx.spawn_ring(global_position + Vector2(facing * 24.0, -16), 72.0 + power * 38.0, Color("#7ec4eb"), 0.36)
+	main.vfx.spawn_sparks(global_position + Vector2(facing * 24.0, -18), 16 + ws * 6, Color("#edf9ff"))
 
 	if ws > 0:
 		main.spawn_calligraphy("山岚崩岳" if is_slam else "风坠斩", global_position + Vector2(0, -58), Color("#edf9ff"))
@@ -865,9 +979,15 @@ func _finish_heavy_slash() -> void:
 	SfxSynth.play_slash(blade_id, true)
 	if not bool(b.get("no_shake", false)):
 		main.add_shake(4.0)
-	main.spawn_static_vfx(String(b["vfx"]), global_position + Vector2(28 * facing, -20), 0.30, 1.18, facing)
+	main.vfx.spawn_blade_slash_arc(blade_id, global_position + Vector2(14 * facing, -20), facing, float(b["heavy_range"]) + 10.0, PI * 1.05, 0.0, 0.28)
+	main.vfx.spawn_static_vfx(String(b["vfx"]), global_position + Vector2(28 * facing, -20), 0.30, 1.18, facing)
+	main.vfx.spawn_ring(global_position + Vector2(24 * facing, -18), 48.0, b["smear_color"], 0.26)
+	if blade_id == "dansui":
+		main.vfx.spawn_pfx("pfx_dansui_wave", global_position + Vector2(facing * 32.0, 4), facing, 0.48, 0.72, 10, 26)
+	elif blade_id == "sakura":
+		main.vfx.spawn_sakura_petals(global_position + Vector2(22 * facing, -20), 12)
 	var dmg: int = int(round(24.0 * get_level_mult()))
-	var hits: int = main.hit_enemies_in_front(float(b["heavy_range"]), 48.0, dmg, true, 220.0 if blade_id == "dansui" else 145.0, true)
+	var hits: int = main.hit_enemies_in_front(float(b["heavy_range"]), 48.0, dmg, true, 220.0 if blade_id == "dansui" else 145.0, true, false, false, blade_id == "sakura")
 	if blade_id == "dansui" and hits > 0:
 		heavy_streak += 1
 		if heavy_streak >= 3:
@@ -908,7 +1028,11 @@ func _perform_blade_art(from_cancel: bool) -> bool:
 		vel.x = float(facing) * 165.0
 		SfxSynth.play_slash("cangfeng", true)
 		main.spawn_calligraphy("燕返", global_position + Vector2(0, -54), Color("#ebe5d5"))
-		main.spawn_static_vfx("res://assets/vfx/vfx_cangfeng_slash.png", global_position + Vector2(28 * facing, -20), 0.30, 1.25, facing)
+		main.vfx.spawn_pfx("pfx_cangfeng_cross", global_position + Vector2(10 * facing, -6), facing, 0.42, 0.96, 1, 12)
+		main.vfx.spawn_blade_slash_arc("cangfeng", global_position + Vector2(18 * facing, -20), facing, 68.0, PI * 0.95, -0.35, 0.26)
+		main.vfx.spawn_blade_slash_arc("cangfeng", global_position + Vector2(18 * facing, -20), facing, 68.0, PI * 0.95, 0.35, 0.28)
+		main.vfx.spawn_afterimage(global_position, 14 * 11 + 2, facing, Color("#e0533c"), 0.28)
+		main.vfx.spawn_ink_splash(global_position + Vector2(24 * facing, -20), facing, 14, Color("#c23529"))
 		main.hit_enemies_in_front(76.0, 56.0, int(round(36.0 * mult)), false, 180.0, true)
 	elif blade_id == "dansui":
 		state = "counter"
@@ -918,6 +1042,7 @@ func _perform_blade_art(from_cancel: bool) -> bool:
 		counter_active = true
 		counter_triggered = false
 		SfxSynth.play_sheathe()
+		main.vfx.spawn_ring(global_position + Vector2(0, -18), 36.0, Color("#9ec9d6"), 0.28)
 		main.spawn_calligraphy("逆浪架式", global_position + Vector2(0, -54), Color("#9ec9d6"))
 	elif blade_id == "yoruha":
 		state = "art"
@@ -926,8 +1051,18 @@ func _perform_blade_art(from_cancel: bool) -> bool:
 		invuln_timer = maxf(invuln_timer, 0.32)
 		SfxSynth.play_slash("yoruha", true)
 		main.spawn_calligraphy("无月", global_position + Vector2(0, -54), Color("#d7bde2"))
+		var min_x: float = 26.0
+		var max_x: float = float(main.current_stage["width"]) - 26.0
+		if main.boss_active and main.current_stage.has("arena_min_x"):
+			min_x = float(main.current_stage["arena_min_x"]) + 14.0
+			max_x = float(main.current_stage["arena_max_x"]) - 14.0
 		var start_x: float = global_position.x
-		var end_x: float = clampf(start_x + float(facing) * 124.0, 26.0, float(main.current_stage["width"]) - 26.0)
+		var end_x: float = clampf(start_x + float(facing) * 124.0, min_x, max_x)
+		for gi in range(3):
+			var gx: float = lerpf(start_x, end_x, float(gi) / 3.0)
+			main.vfx.spawn_afterimage(Vector2(gx, global_position.y), 19 * 11 + 2, facing, Color("#a67db8"), 0.34)
+			main.vfx.spawn_sparks(Vector2(gx, global_position.y - 20.0), 8, Color("#d7bde2"), "moth")
+		main.vfx.spawn_pfx("pfx_yoruha_burst", Vector2(end_x, global_position.y - 4.0), facing, 0.44, 0.46, 6, 28)
 		for en in main.enemies:
 			if en.dead or en.dying: continue
 			if en.global_position.x >= minf(start_x, end_x) - 18.0 and en.global_position.x <= maxf(start_x, end_x) + 18.0 and absf(en.global_position.y - global_position.y) <= 46.0:
@@ -943,8 +1078,8 @@ func _perform_blade_art(from_cancel: bool) -> bool:
 		state_max = 0.24
 		SfxSynth.play_chanshiyu_pulse()
 		main.spawn_calligraphy("骤雨", global_position + Vector2(0, -54), Color("#fff5a8"))
-		main.spawn_sheet_vfx("res://assets/vfx/pfx_chanshiyu_pulse.png", 3, 5, 0, 14, global_position + Vector2(0, -24), 0.62, 1.05, 1)
-		main.spawn_static_vfx("res://assets/vfx/vfx_chanshiyu_rain.png", global_position + Vector2(24 * facing, -44), 0.56, 1.15, facing, 0.0, Color("#eaff9c"))
+		main.vfx.spawn_pfx("pfx_chanshiyu_pulse", global_position + Vector2(0, -6), 1, 0.62, 1.05, 0, 14)
+		main.vfx.spawn_static_vfx("res://assets/vfx/vfx_chanshiyu_rain.png", global_position + Vector2(24 * facing, -44), 0.56, 1.15, facing, 0.0, Color("#eaff9c"))
 		main.spawn_projectile({
 			"owner": "player", "kind": "sonicPulse",
 			"x": global_position.x, "y": global_position.y - 20.0,
@@ -963,6 +1098,7 @@ func _perform_blade_art(from_cancel: bool) -> bool:
 		if from_wind:
 			SfxSynth.play_shanlan_vortex()
 			main.spawn_calligraphy("大岚聚众" if ws >= 3 else "岚涡聚怪", global_position + Vector2(0, -56), Color("#edf9ff"))
+			main.vfx.spawn_ring(global_position + Vector2(facing * 36.0, -18), 64.0, Color("#7ec4eb"), 0.34)
 			var dur: float = 2.0 + float(ws) * 0.55
 			main.spawn_projectile({
 				"owner": "player", "kind": "windVortex",
@@ -977,7 +1113,8 @@ func _perform_blade_art(from_cancel: bool) -> bool:
 			on_ground = false
 			SfxSynth.play_shanlan_cleave(0.65)
 			main.spawn_calligraphy("断崖风", global_position + Vector2(0, -56), Color("#7ec4eb"))
-			main.spawn_sheet_vfx("res://assets/vfx/pfx_shanlan_cleave.png", 4, 6, 3, 18, global_position + Vector2(14 * facing, -26), 0.60, 1.02, facing)
+			main.vfx.spawn_pfx("pfx_shanlan_cleave", global_position + Vector2(14 * facing, -14), facing, 0.60, 1.02, 3, 18)
+			main.vfx.spawn_blade_slash_arc("shanlan", global_position + Vector2(16 * facing, -22), facing, 80.0, PI * 1.1, 0.0, 0.32)
 			main.hit_enemies_in_front(94.0, 64.0, int(round(30.0 * mult)), true, 220.0, true)
 	elif blade_id == "moran":
 		state = "art"
@@ -987,7 +1124,7 @@ func _perform_blade_art(from_cancel: bool) -> bool:
 		main.spawn_calligraphy("游墨丝带", global_position + Vector2(0, -52), Color("#f2ece0"))
 		for i in range(-1, 2):
 			main.spawn_projectile({
-				"owner": "player", "kind": "inkRibbon",
+				"owner": "player", "kind": "inkRibbon", "phase": float(i) * 1.8,
 				"x": global_position.x + float(facing) * 18.0, "y": global_position.y - 18.0 + float(i) * 11.0,
 				"vx": float(facing) * 270.0, "vy": float(i) * 12.0,
 				"dmg": int(round(14.0 * mult)), "radius": 16.0, "life": 0.62, "piercing": true
@@ -999,9 +1136,18 @@ func _perform_blade_art(from_cancel: bool) -> bool:
 		invuln_timer = maxf(invuln_timer, 0.25)
 		SfxSynth.play_slash("sakura", true)
 		main.spawn_calligraphy("花吹雪", global_position + Vector2(0, -52), Color("#ffd7e6"))
-		var end_x: float = clampf(global_position.x + float(facing) * 116.0, 26.0, float(main.current_stage["width"]) - 26.0)
-		main.spawn_static_vfx("res://assets/vfx/vfx_sakura_vortex.png", (global_position + Vector2(end_x, global_position.y)) * 0.5 + Vector2(0, -18), 0.38, 1.15, facing, 12.0 * facing)
-		main.hit_enemies_in_front(120.0, 50.0, int(round(28.0 * mult)), false, 90.0, true)
+		var min_x: float = 26.0
+		var max_x: float = float(main.current_stage["width"]) - 26.0
+		if main.boss_active and main.current_stage.has("arena_min_x"):
+			min_x = float(main.current_stage["arena_min_x"]) + 14.0
+			max_x = float(main.current_stage["arena_max_x"]) - 14.0
+		var start_x: float = global_position.x
+		var end_x: float = clampf(start_x + float(facing) * 116.0, min_x, max_x)
+		for gi in range(3):
+			main.vfx.spawn_afterimage(Vector2(lerpf(start_x, end_x, float(gi) / 3.0), global_position.y), 19 * 11 + 2, facing, Color("#f7b8cc"), 0.34)
+		main.vfx.spawn_sakura_petals(Vector2((start_x + end_x) * 0.5, global_position.y - 20.0), 18)
+		main.vfx.spawn_static_vfx("res://assets/vfx/vfx_sakura_vortex.png", (global_position + Vector2(end_x, global_position.y)) * 0.5 + Vector2(0, -18), 0.38, 1.15, facing, 12.0 * facing)
+		main.hit_enemies_in_front(120.0, 50.0, int(round(28.0 * mult)), false, 90.0, true, false, false, true)
 		global_position.x = end_x
 	return true
 
@@ -1016,9 +1162,12 @@ func trigger_reverse_wave(attacker) -> void:
 		facing = 1 if attacker.global_position.x >= global_position.x else -1
 	SfxSynth.play_draw(3)
 	main.add_shake(7.0)
+	main.vfx.spawn_pfx("pfx_parry_clang", global_position + Vector2(facing * 12.0, -14), facing, 0.42, 0.90, 0, 14)
+	main.vfx.spawn_pfx("pfx_dansui_wave", global_position + Vector2(facing * 32.0, 4), facing, 0.56, 0.95, 8, 28)
+	main.vfx.spawn_ring(global_position + Vector2(0, -20), 68.0, Color("#9ec9d6"), 0.34)
 	main.spawn_calligraphy("逆浪反击！", global_position + Vector2(0, -58), Color("#9ec9d6"))
 	main.spawn_projectile({
-		"owner": "player", "kind": "waterWave",
+		"owner": "player", "kind": "waveWall",
 		"x": global_position.x + facing * 22.0, "y": global_position.y - 22.0,
 		"vx": float(facing) * 320.0, "vy": 0.0, "facing": facing,
 		"dmg": int(round(50.0 * get_level_mult())), "radius": 32.0, "life": 0.90, "piercing": true, "guard_break": true
