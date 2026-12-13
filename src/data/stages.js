@@ -269,11 +269,11 @@ export const STAGES = {
       { type: 'lantern', x: 430, y: GY, layer: 'back', glow: true },
       { type: 'bamboo', x: 660, y: GY, layer: 'back' },
       { type: 'bladeMound', x: 920, y: GY, layer: 'back' },
-      { type: 'altar', x: 1215, y: GY - 104, layer: 'back', glow: true, glowTint: 0xb8ebd0 }, // 蝉时雨风铃刀台
+      { type: 'altar', x: 1215, y: GY - 104, layer: 'back', glow: true, glowTint: 0xb6f25c }, // 蝉时雨风铃刀台（翠竹金露）
       { type: 'lantern', x: 1150, y: GY - 104, layer: 'back', glow: true },
       { type: 'bladeMound', x: 1685, y: GY - 56, layer: 'back' },                              // 隐匿刀魄处
       { type: 'bamboo', x: 1920, y: GY, layer: 'back' },
-      { type: 'altar', x: 2590, y: GY - 92, layer: 'back', glow: true, glowTint: 0x7fd99b },  // 山岚野太刀石台
+      { type: 'altar', x: 2590, y: GY - 92, layer: 'back', glow: true, glowTint: 0x6cb8e6 },  // 山岚野太刀石台（苍岚云银）
       { type: 'lantern', x: 2515, y: GY - 92, layer: 'back', glow: true },
       { type: 'lantern', x: 2665, y: GY - 92, layer: 'back', glow: true },
       { type: 'torii', x: 3080, y: GY, layer: 'back' },

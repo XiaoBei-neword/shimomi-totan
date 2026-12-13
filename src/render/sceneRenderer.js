@@ -815,11 +815,11 @@ export class SceneRenderer {
         g.rect(it.x - 13, it.y - 36 + bob, 26, 3).fill({ color: 0xebe5d5 });
         drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xa67db8, 0.80);
       } else if (it.kind === 'chanshiyuAltar' && !game.player.ownedBlades.chanshiyu) {
-        g.rect(it.x - 16, it.y - 36 + bob, 32, 3).fill({ color: 0xf4fff8 });
-        drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xb8ebd0, 0.90);
+        g.rect(it.x - 16, it.y - 36 + bob, 32, 3).fill({ color: 0xe8ff9c });
+        drawImpactStar(g, it.x, it.y - 35 + bob, 14, 0xb6f25c, 0.92);
       } else if (it.kind === 'shanlanAltar' && !game.player.ownedBlades.shanlan) {
-        g.rect(it.x - 20, it.y - 38 + bob, 40, 4).fill({ color: 0x9ce8b2 });
-        drawImpactStar(g, it.x, it.y - 37 + bob, 16, 0x7fd99b, 0.92);
+        g.rect(it.x - 20, it.y - 38 + bob, 40, 4).fill({ color: 0x8ccdf2 });
+        drawImpactStar(g, it.x, it.y - 37 + bob, 16, 0x6cb8e6, 0.95);
       } else if (it.kind === 'xiaolingBlade' && !game.flags.pickedXiaolingBlade) {
         drawImpactStar(g, it.x, it.y - 24 + bob, 9, 0xd6b667, 0.85);
       } else if ((it.kind === 'hiddenSoul' && !game.flags.gotHiddenShrineSoul) || (it.kind === 'hiddenSoulCh2' && !game.flags.gotHiddenSoulCh2)) {
@@ -833,34 +833,39 @@ export class SceneRenderer {
 
     if ((stage.id === 'rust_bell_hall' || stage.id === 'duanfeng_pavilion') && game.bossActive && stage.bossArenaMinX) {
       const pulse = 0.6 + 0.3 * Math.sin(game.time * 6);
-      const wallCol = stage.id === 'duanfeng_pavilion' ? 0x7fd99b : 0xe0533c;
+      const wallCol = stage.id === 'duanfeng_pavilion' ? 0x6cb8e6 : 0xe0533c;
       g.rect(stage.bossArenaMinX - 2, CONFIG.GROUND_Y - 130, 3, 130).fill({ color: wallCol, alpha: pulse });
     }
 
-    // 玩家状态特效：山岚野太刀【U 蓄风 / 长按 K 耗气蓄力】展示 Nano Banana 像素风环 vfx_shanlan_charge；其余名刀用细腻鞘口微光
+    // 玩家状态特效：山岚野太刀【U 蓄风 / 长按 K 耗气蓄力】播放 pixelfx-godot 24 帧苍蓝云银旋风循环动画（丝滑灵动，与蝉时雨翠竹金彻底区隔！）
     const b = CONFIG.BLADES[p.bladeId];
     const isShanlanWind = p.bladeId === 'shanlan' && (p.sheathed || p.state === 'shanlanCharge') && p.state !== 'dying' && p.state !== 'dead';
-    const windTex = this.assets.vfxTex.vfx_shanlan_charge;
+    const windSheet = this.assets.vfxSheets.pfx_shanlan_wind_aura;
     const glintTex = this.assets.vfxTex.vfx_sheathe_glint;
-    if (isShanlanWind && windTex) {
-      this.sheatheGlintSprite.texture = windTex;
+    if (isShanlanWind && windSheet && windSheet.frames.length > 0) {
+      const tier = p.state === 'shanlanCharge' ? (0.5 + p.shanlanCharge * 2.5) : p.fengyi;
+      const animFps = 12 + tier * 3.5; // 随岚风/蓄力阶层平滑加速旋风流转！
+      const fIdx = Math.floor(game.time * animFps) % windSheet.frames.length;
+      this.sheatheGlintSprite.texture = windSheet.frames[fIdx];
       this.sheatheGlintSprite.visible = true;
+      this.sheatheGlintSprite.anchor.set(windSheet.anchorX, windSheet.anchorY);
       this.sheatheGlintSprite.x = Math.round(p.x);
-      this.sheatheGlintSprite.y = Math.round(p.y - 10);
-      const lvl = p.state === 'shanlanCharge' ? (0.75 + p.shanlanCharge * 0.7) : (0.68 + p.fengyi * 0.16);
-      this.sheatheGlintSprite.scale.set(lvl * p.facing, lvl * 0.85);
-      this.sheatheGlintSprite.alpha = 0.88;
+      this.sheatheGlintSprite.y = Math.round(p.y + 2);
+      const lvl = p.state === 'shanlanCharge' ? (0.80 + p.shanlanCharge * 0.42) : (0.76 + p.fengyi * 0.12);
+      this.sheatheGlintSprite.scale.set(lvl * p.facing, lvl);
+      this.sheatheGlintSprite.alpha = p.fengyi >= 3 || p.state === 'shanlanCharge' ? 0.96 : 0.88;
       this.sheatheGlintSprite.tint = 0xffffff;
-      // 长按 K 耗气蓄力风力槽（脚下高可读像素蓄力条！）
+      // 长按 K 耗气蓄力风力槽（脚下高可读苍蓝像素蓄力条！）
       if (p.state === 'shanlanCharge') {
         const bw = 34;
         const bx = p.x - bw / 2;
         const by = p.y + 5;
         g.rect(bx - 1, by - 1, bw + 2, 5).fill({ color: 0x0d0d12, alpha: 0.9 });
-        g.rect(bx, by, Math.max(2, bw * p.shanlanCharge), 3).fill({ color: p.shanlanCharge >= 0.85 ? 0xf2fff4 : 0x7fd99b });
+        g.rect(bx, by, Math.max(2, bw * p.shanlanCharge), 3).fill({ color: p.shanlanCharge >= 0.85 ? 0xedf9ff : 0x6cb8e6 });
       }
     } else if (p.sheathed && p.state !== 'dying' && p.state !== 'dead' && glintTex) {
       this.sheatheGlintSprite.texture = glintTex;
+      this.sheatheGlintSprite.anchor.set(0.5);
       this.sheatheGlintSprite.visible = true;
       this.sheatheGlintSprite.x = Math.round(p.x + p.facing * 2);
       this.sheatheGlintSprite.y = Math.round(p.y - 13);
@@ -960,14 +965,14 @@ export class SceneRenderer {
       } else if (pr.kind === 'galePillar') {
         if (!pr.exploded) {
           const prog = 1 - Math.max(0, pr.timer / Math.max(0.01, pr.maxTimer || 0.5));
-          g.rect(pr.x - pr.radius, pr.y - 4, pr.radius * 2, 5).fill({ color: 0x7fd99b, alpha: 0.45 + prog * 0.5 });
+          g.rect(pr.x - pr.radius, pr.y - 4, pr.radius * 2, 5).fill({ color: 0x6cb8e6, alpha: 0.48 + prog * 0.5 });
         }
       } else if (pr.kind === 'cicadaNeedle') {
         const ang = Math.atan2(pr.vy, pr.vx);
         const dx = Math.cos(ang) * 12;
         const dy = Math.sin(ang) * 12;
-        g.moveTo(pr.x - dx * 1.4, pr.y - dy * 1.4).lineTo(pr.x + dx, pr.y + dy).stroke({ width: 2.2, color: 0xb8ebd0 });
-        g.circle(pr.x + dx, pr.y + dy, 2.2).fill({ color: 0xffffff });
+        g.moveTo(pr.x - dx * 1.4, pr.y - dy * 1.4).lineTo(pr.x + dx, pr.y + dy).stroke({ width: 2.2, color: 0xb6f25c });
+        g.circle(pr.x + dx, pr.y + dy, 2.2).fill({ color: 0xfff7b8 });
       } else if (pr.kind === 'sonicPulse') {
         drawSonicPulseProjectile(g, pr);
       } else if (pr.kind === 'inkWave') {
@@ -1011,18 +1016,19 @@ export class SceneRenderer {
         .stroke({ width: (ic.thick || 2.4), color: 0x0b0c12, alpha: fade * 0.96 });
     }
 
-    // 墨染圆相 + Nano Banana 低像素战斗特效精灵池 + 山岚持续型像素龙卷/裂风波投射物！
+    // 像素战斗特效精灵池（无缝支持 pixelfx-godot 真多帧动画表 + Nano Banana 单帧精灵！）
     let vbIdx = 0;
     let vfIdx = 0;
+    const tornadoSheet = this.assets.vfxSheets.pfx_shanlan_tornado;
     for (const pr of game.projectiles) {
-      if (pr.kind === 'windVortex' && this.assets.vfxTex.vfx_shanlan_vortex) {
-        const sp = this._getPooledSprite(this.vfxFrontSprites, this.vfxFrontLayer, vfIdx++, this.assets.vfxTex.vfx_shanlan_vortex);
-        sp.anchor.set(0.5, 0.92);
-        const pulse = 1.0 + Math.sin(game.time * 20) * 0.08;
-        const flip = Math.floor(game.time * 14) % 2 === 0 ? 1 : -1;
+      if (pr.kind === 'windVortex' && tornadoSheet && tornadoSheet.frames.length > 0) {
+        const fIdx = Math.floor(game.time * tornadoSheet.fps) % tornadoSheet.frames.length;
+        const sp = this._getPooledSprite(this.vfxFrontSprites, this.vfxFrontLayer, vfIdx++, tornadoSheet.frames[fIdx]);
+        sp.anchor.set(tornadoSheet.anchorX, tornadoSheet.anchorY);
         sp.x = pr.x;
-        sp.y = pr.y;
-        sp.scale.set(flip * 1.35 * pulse, 1.45 * pulse);
+        sp.y = pr.y + 4;
+        const sc = 0.72 + Math.min(0.28, (pr.radius - 30) * 0.012);
+        sp.scale.set(sc, sc);
         sp.alpha = Math.min(1, pr.life * 2.5);
       } else if (pr.kind === 'galeWave' && this.assets.vfxTex.vfx_shanlan_wave) {
         const sp = this._getPooledSprite(this.vfxFrontSprites, this.vfxFrontLayer, vfIdx++, this.assets.vfxTex.vfx_shanlan_wave);
@@ -1034,21 +1040,36 @@ export class SceneRenderer {
       }
     }
     for (const vs of game.fx.vfxSprites || []) {
-      const tex = this.assets.vfxTex[vs.texKey];
-      if (!tex) continue;
+      const sheet = this.assets.vfxSheets[vs.texKey];
       const t = Math.max(0, vs.life / vs.maxLife);
       const prog = 1 - t;
       const curScale = vs.scale + (vs.growTo - vs.scale) * prog;
+      let tex = null;
+      let ax = 0.5;
+      let ay = 0.5;
+      let alphaVal = Math.min(1, t * 2.1) * (vs.alpha ?? 1.0);
+      if (sheet && sheet.frames.length > 0) {
+        const sf = Math.max(0, Math.min(sheet.frames.length - 1, vs.startFrame || 0));
+        const ef = vs.endFrame != null ? Math.max(sf, Math.min(sheet.frames.length - 1, vs.endFrame)) : (sheet.frames.length - 1);
+        const fIdx = Math.min(ef, sf + Math.floor(prog * (ef - sf + 0.999)));
+        tex = sheet.frames[fIdx];
+        ax = sheet.anchorX;
+        ay = sheet.anchorY;
+        alphaVal = Math.min(1, t * 3.5) * (vs.alpha ?? 1.0);
+      } else {
+        tex = this.assets.vfxTex[vs.texKey];
+      }
+      if (!tex) continue;
       const sp = vs.behind
         ? this._getPooledSprite(this.vfxBackSprites, this.vfxBackLayer, vbIdx++, tex)
         : this._getPooledSprite(this.vfxFrontSprites, this.vfxFrontLayer, vfIdx++, tex);
-      sp.anchor.set(0.5);
+      sp.anchor.set(ax, ay);
       sp.x = vs.x;
       sp.y = vs.y;
       sp.scale.set((vs.facing || 1) * curScale, curScale);
       sp.rotation = vs.rotation || 0;
       sp.tint = vs.tint ?? 0xffffff;
-      sp.alpha = Math.min(1, t * 2.1) * (vs.alpha ?? 1.0);
+      sp.alpha = alphaVal;
     }
     this._hidePoolFrom(this.vfxBackSprites, vbIdx);
     this._hidePoolFrom(this.vfxFrontSprites, vfIdx);

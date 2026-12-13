@@ -321,7 +321,7 @@ export function spawnSakuraPetals(fx, x, y, count = 10) {
   }
 }
 
-// 生成 Nano Banana 低像素简约战斗特效精灵（刀光 / 樱花旋涡 / 樱满月 / 墨染圆相）
+// 生成像素战斗特效精灵（自动支持单帧 PNG 与 pixelfx-godot 多帧序列动画！）
 export function spawnVfxSprite(fx, texKey, x, y, opts = {}) {
   fx.vfxSprites.push({
     texKey,
@@ -335,6 +335,8 @@ export function spawnVfxSprite(fx, texKey, x, y, opts = {}) {
     alpha: opts.alpha ?? 1.0,
     tint: opts.tint ?? 0xffffff,
     behind: !!opts.behind,
+    startFrame: opts.startFrame ?? 0,
+    endFrame: opts.endFrame ?? null,
     life: opts.dur ?? 0.34,
     maxLife: opts.dur ?? 0.34
   });
@@ -884,20 +886,20 @@ function triggerMasterPhase(b, newPhase, game) {
 
   game.audio.playBossPhase();
   game.addShake(CONFIG.PLAYER.SHAKE_IAI);
-  spawnRing(game.fx, b.x, b.y - 36, 118, newPhase === 3 ? 0x7fd99b : 0xb8ebd0, 0.46);
-  spawnVfxSprite(game.fx, newPhase === 3 ? 'vfx_shanlan_vortex' : 'vfx_chanshiyu_pulse', b.x, b.y - 28, {
-    scale: 1.5, growTo: 1.9, dur: 0.50
+  spawnRing(game.fx, b.x, b.y - 36, 118, newPhase === 3 ? 0x6cb8e6 : 0xb6f25c, 0.46);
+  spawnVfxSprite(game.fx, newPhase === 3 ? 'pfx_shanlan_tornado' : 'pfx_chanshiyu_pulse', b.x, b.y + 2, {
+    scale: newPhase === 3 ? 0.85 : 1.15, startFrame: 0, endFrame: 14, dur: 0.65
   });
 
   if (newPhase === 2) {
-    spawnCalligraphy(game.fx, '贰 · 听蝉骤雨', b.x, b.y - 92, '#b8ebd0', 1.2, 0.95);
+    spawnCalligraphy(game.fx, '贰 · 听蝉骤雨', b.x, b.y - 92, '#d8f77c', 1.2, 0.95);
     const c1 = createEnemy({ type: 'clone', x: Math.max(game.stage.bossArenaMinX + 40, b.x - 115), y: CONFIG.GROUND_Y });
     const c2 = createEnemy({ type: 'clone', x: Math.min(game.stage.bossArenaMaxX - 40, b.x + 115), y: CONFIG.GROUND_Y });
     game.enemies.push(c1, c2);
     game.showToast('青岚师父：“不错！且接我二式【听蝉骤雨】——用骤雨震针，或以山岚卷影！”', 3.6);
     game.dialogue.triggerBladeVoice(game, 'bossMasterP2');
   } else if (newPhase === 3) {
-    spawnCalligraphy(game.fx, '叁 · 晴岗断风', b.x, b.y - 92, '#8be0a4', 1.3, 1.0);
+    spawnCalligraphy(game.fx, '叁 · 晴岗断风', b.x, b.y - 92, '#7ec4eb', 1.3, 1.0);
     game.showToast('青岚师父：“好徒儿！最后一重【断风真意】，亮出你蓄满的山岚来破我吧！”', 3.8);
     game.dialogue.triggerBladeVoice(game, 'bossMasterP3');
   }
@@ -954,7 +956,7 @@ export function updateProjectiles(game, dt, enemyDt) {
       for (let j = list.length - 1; j >= 0; j--) {
         if (list[j].owner === 'enemy' && (list[j].kind === 'arrow' || list[j].kind === 'cicadaNeedle' || list[j].kind === 'galeWave')) {
           if (Math.hypot(list[j].x - pr.x, list[j].y - (pr.y - 26)) <= pr.radius + 26) {
-            spawnSparks(game.fx, list[j].x, list[j].y, 5, 0x9ce8b2, 'dot');
+            spawnSparks(game.fx, list[j].x, list[j].y, 5, 0x8ccdf2, 'dot');
             list.splice(j, 1);
             if (j < i) i--;
           }
@@ -963,7 +965,7 @@ export function updateProjectiles(game, dt, enemyDt) {
       pr.tickTimer = (pr.tickTimer || 0) - stepDt;
       if (pr.tickTimer <= 0) {
         pr.tickTimer = 0.34;
-        spawnSparks(game.fx, pr.x + (Math.random() - 0.5) * 32, pr.y - 24, 4, 0x9ce8b2, 'dot');
+        spawnSparks(game.fx, pr.x + (Math.random() - 0.5) * 32, pr.y - 24, 4, 0x8ccdf2, 'dot');
         for (const en of game.enemies) {
           if (en.dead || en.dying) continue;
           if (Math.abs(en.x - pr.x) <= pr.radius + en.halfW + 18 && Math.abs(en.y - pr.y) <= 64) {
@@ -981,8 +983,8 @@ export function updateProjectiles(game, dt, enemyDt) {
       if (!pr.exploded && pr.timer <= 0) {
         pr.exploded = true;
         game.audio.playShanlanCleave(0.75);
-        spawnVfxSprite(game.fx, 'vfx_shanlan_vortex', pr.x, pr.y - 36, { scale: 1.45, growTo: 1.75, dur: 0.42 });
-        spawnRing(game.fx, pr.x, pr.y - 6, pr.radius + 16, 0x7fd99b, 0.30);
+        spawnVfxSprite(game.fx, 'pfx_shanlan_tornado', pr.x, pr.y + 4, { scale: 0.72, growTo: 0.86, startFrame: 0, endFrame: 12, dur: 0.48 });
+        spawnRing(game.fx, pr.x, pr.y - 6, pr.radius + 16, 0x6cb8e6, 0.30);
         if (pr.owner === 'enemy') {
           if (Math.abs(player.x - pr.x) <= pr.radius + player.halfW && player.y >= pr.y - 98) {
             game.combat.damagePlayer(game, pr.dmg, { x: pr.x, y: pr.y, isBoss: false, iaiActive: false }, false);
@@ -1022,7 +1024,7 @@ export function updateProjectiles(game, dt, enemyDt) {
           if (en.state === 'windup' && !en.isBoss) {
             en.state = 'hurt';
             en.stateTimer = 0.35;
-            spawnCalligraphy(game.fx, '断拍', en.x, en.y - 54, '#b8ebd0', 0.95, 0.52);
+            spawnCalligraphy(game.fx, '断拍', en.x, en.y - 54, '#fff5a8', 0.95, 0.52);
           }
           game.combat.damageEnemy(game, en, pr.dmg, { kind: 'light', knockback: 60, fromX: pr.x });
         }
@@ -1038,7 +1040,7 @@ export function updateProjectiles(game, dt, enemyDt) {
         pr.exploded = true;
         game.audio.playChanshiyuEcho(pr.echoIdx || 0);
         spawnVfxSprite(game.fx, 'vfx_chanshiyu_echo', pr.x, pr.y, {
-          scale: 0.85, growTo: 1.08, rotation: ((pr.echoIdx || 0) % 3 - 1) * 0.45, dur: 0.26
+          scale: 0.85, growTo: 1.08, tint: 0xeaff9c, rotation: ((pr.echoIdx || 0) % 3 - 1) * 0.45, dur: 0.26
         });
         for (const en of game.enemies) {
           if (en.dead || en.dying) continue;

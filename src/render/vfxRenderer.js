@@ -169,12 +169,12 @@ export function drawFrostMirrorProjectile(g, pr, time) {
   g.circle(pr.x, pr.y, r * 1.15).stroke({ width: 1.2, color: 0xc2ecff, alpha: 0.65 });
 }
 
-// 绘制蝉时雨【骤雨】全场扩散声波环
+// 绘制蝉时雨【骤雨】全场扩散声波环（翠竹金露色）
 export function drawSonicPulseProjectile(g, pr) {
   const t = Math.max(0, pr.life / Math.max(0.01, pr.maxLife || 0.42));
   const r = pr.curRadius || 30;
-  g.circle(pr.x, pr.y, r).stroke({ width: 3.2 * t + 1, color: 0xc6e89e, alpha: t * 0.92 });
-  g.circle(pr.x, pr.y, Math.max(4, r * 0.82)).stroke({ width: 1.6, color: 0xf4fce8, alpha: t * 0.8 });
+  g.circle(pr.x, pr.y, r).stroke({ width: 3.4 * t + 1, color: 0xb6f25c, alpha: t * 0.94 });
+  g.circle(pr.x, pr.y, Math.max(4, r * 0.82)).stroke({ width: 1.8, color: 0xfff5a8, alpha: t * 0.86 });
 }
 
 // 绘制打击十字刀芒星光（轻/重/暴击/破盾命中时绽放）

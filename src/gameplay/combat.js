@@ -42,21 +42,23 @@ export class CombatSystem {
     return (player.x - enemy.x) * enemy.facing < -4;
   }
 
-  toggleSheathe(game) {
+  toggleSheathe(game, fromCancel = false) {
     const p = game.player;
-    if (!this.canAct(p) && p.state !== 'attack') return;
+    if (!this.canAct(p) && !fromCancel && p.state !== 'attack') return;
     p.sheathed = !p.sheathed;
     p.state = 'idle';
     p.stateTimer = 0;
+    p.attackCd = 0; // 收刀/聚岚蓄风可取消攻击后摇与间隔
     p.comboStep = 0;
     const b = this.getBlade(p);
 
     if (p.sheathed) {
       game.telemetry.sheatheCount++;
       if (p.bladeId === 'shanlan') {
-        // 山岚野太刀无鞘可入：U 键开启【聚岚蓄风】，召出像素风涡环绕刀身！
+        // 山岚野太刀无鞘可入：U 键开启【聚岚蓄风】，苍蓝山风丝带自然卷起！
         game.audio.playShanlanGather(1);
-        spawnVfxSprite(game.fx, 'vfx_shanlan_charge', p.x, p.y - 14, { scale: 0.9, growTo: 1.15, dur: 0.34 });
+        spawnRing(game.fx, p.x, p.y - 12, 36, 0x6cb8e6, 0.26);
+        spawnSparks(game.fx, p.x, p.y - 16, 7, 0x8ccdf2, 'dot');
       } else {
         game.audio.playSheathe();
         spawnSparks(game.fx, p.x, p.y - 24, 6, b.colorGlow);
@@ -125,6 +127,7 @@ export class CombatSystem {
     p.state = 'dodge';
     p.stateTimer = CONFIG.PLAYER.DODGE_DUR;
     p.stateMaxTimer = CONFIG.PLAYER.DODGE_DUR;
+    p.attackCd = 0; // 闪避取消攻击间隔与后摇
     p.dodgeCd = CONFIG.PLAYER.DODGE_CD;
     p.invulnTimer = Math.max(p.invulnTimer, CONFIG.PLAYER.DODGE_INVULN);
     p.perfectWindowTimer = CONFIG.PLAYER.PERFECT_DODGE_WINDOW;
@@ -219,6 +222,7 @@ export class CombatSystem {
     p.state = 'uppercut';
     p.stateTimer = CONFIG.PHYSICS.UPPERCUT_DUR;
     p.stateMaxTimer = CONFIG.PHYSICS.UPPERCUT_DUR;
+    p.attackCd = 0; // 上斩突进取消平 A 间隔与后摇
     p.onGround = false;
     p.coyoteTimer = 0;
     p.vy = CONFIG.PHYSICS.UPPERCUT_VY;
@@ -251,13 +255,13 @@ export class CombatSystem {
       });
       spawnSakuraPetals(game.fx, p.x, p.y - 16, 10);
     } else if (p.bladeId === 'chanshiyu') {
-      spawnVfxSprite(game.fx, 'vfx_chanshiyu_slash', p.x + p.facing * 10, p.y - 30, {
-        facing: p.facing, scale: 1.0, rotation: p.facing * -0.9, dur: 0.26
+      spawnVfxSprite(game.fx, 'pfx_chanshiyu_flurry', p.x + p.facing * 8, p.y - 8, {
+        facing: p.facing, scale: 0.82, startFrame: 1, endFrame: 10, dur: 0.28
       });
       game.audio.playChanshiyuSlash(2);
     } else if (p.bladeId === 'shanlan') {
-      spawnVfxSprite(game.fx, 'vfx_shanlan_cleave', p.x + p.facing * 12, p.y - 26, {
-        facing: p.facing, scale: 1.05, rotation: p.facing * -0.5, dur: 0.28
+      spawnVfxSprite(game.fx, 'pfx_shanlan_slash', p.x + p.facing * 10, p.y + 4, {
+        facing: p.facing, scale: 0.95, rotation: p.facing * -0.45, startFrame: 1, endFrame: 10, dur: 0.32
       });
     } else {
       spawnSlashArc(game.fx, {
@@ -299,7 +303,7 @@ export class CombatSystem {
     }
   }
 
-  // ================= 4 段 18 帧连斩 + 平 A 冷却防狂按 J =================
+  // ================= 4 段 18 帧连斩（防连按 J 打断自身动作 + 强制段间间隔，起跳/刀技/闪避可取消！） =================
   performAttack(game) {
     const p = game.player;
     if (p.sheathed) {
@@ -308,33 +312,29 @@ export class CombatSystem {
       }
       return;
     }
-    // 平 A 冷却中禁止出刀（彻底杜绝狂按 J 无限普攻）
-    if (p.attackCd > 0) return;
+    // 正在出刀或处于强制攻击间隔中禁止再次触发平 A（连按 J 绝不打断正在挥出的攻击！）
+    if (!this.canAct(p) || p.attackCd > 0) return;
 
     const b = this.getBlade(p);
-    // 第 4 段终结技后必须等待平 A 冷却结束，不可原地无限续接第 1 段
-    const inCancel = p.state === 'attack' && p.attackStage < 4 && p.stateTimer <= (p.bladeId === 'moran' ? 0.09 : 0.065);
-    if (!this.canAct(p) && !inCancel) return;
-
     const step = p.comboStep % 4; // 0..3 -> 1..4段
     p.attackStage = step + 1;
     p.comboStep = (p.comboStep + 1) % 4;
-    p.comboResetTimer = p.bladeId === 'moran' ? 0.85 : 0.65;
+    p.comboResetTimer = p.bladeId === 'shanlan' ? 1.15 : (p.bladeId === 'moran' ? 0.85 : 0.72);
     p.state = 'attack';
     p.atk4SecondHitDone = false;
 
-    // 严格对齐 4 段 18 帧（4f / 3f / 3f / 8f）的紧凑节奏时长
+    // 按各把刀专属攻速换算单段时长，并施加“动作播完 + 强制间隔”的精确冷却
     const baseDurs = [0.20, 0.15, 0.17, 0.40];
     const dur = baseDurs[step] / b.lightSpeed;
+    const stepCd = step === 3
+      ? (b.comboEndCd ?? CONFIG.PLAYER.COMBO_END_CD)
+      : (b.lightStepCd ?? CONFIG.PLAYER.LIGHT_STEP_CD);
     p.stateTimer = dur;
     p.stateMaxTimer = dur;
-    // 每段设最小节奏防连点冷却；打完第 4 段后附带明显的平 A 收招冷却！
-    p.attackCd = step === 3
-      ? (dur + (b.comboEndCd ?? CONFIG.PLAYER.COMBO_END_CD))
-      : Math.max(CONFIG.PLAYER.LIGHT_STEP_CD, dur * 0.52);
+    p.attackCd = dur + stepCd; // 严格覆盖整段挥刀 + 强制攻击间隔（仅起跳/刀技/闪避/重斩/收刀可取消！）
     p.kiDelay = Math.max(p.kiDelay, 0.45);
 
-    const stepVx = [92, 108, 134, 210][step];
+    const stepVx = [92, 108, 134, 210][step] * (p.bladeId === 'shanlan' ? 0.75 : 1.0);
     p.vx = p.facing * (p.onGround ? stepVx : stepVx * 0.55);
     if (!p.onGround && p.vy > 0) p.vy = 18; // 空中斩滞空节奏
 
@@ -371,18 +371,36 @@ export class CombatSystem {
       }
       spawnSakuraPetals(game.fx, p.x + p.facing * 18, p.y - 18, 6);
     } else if (p.bladeId === 'chanshiyu') {
-      spawnVfxSprite(game.fx, 'vfx_chanshiyu_slash', p.x + p.facing * 24, p.y - 18, {
-        facing: p.facing, scale: step === 3 ? 1.12 : 0.86, rotation: p.facing * arcAngles[step], dur: 0.24
-      });
-      if (step >= 2) {
-        spawnVfxSprite(game.fx, 'vfx_chanshiyu_echo', p.x + p.facing * 28, p.y - 18, {
-          facing: p.facing, scale: 0.82, dur: 0.26
+      if (step === 3) {
+        // 第 4 段：pixelfx-godot 多帧疾雨连斩翠竹金露特效！
+        spawnVfxSprite(game.fx, 'pfx_chanshiyu_flurry', p.x + p.facing * 8, p.y + 4, {
+          facing: p.facing, scale: 0.92, startFrame: 1, endFrame: 14, dur: 0.38
         });
+      } else {
+        spawnVfxSprite(game.fx, 'vfx_chanshiyu_slash', p.x + p.facing * 24, p.y - 18, {
+          facing: p.facing, scale: 0.84, tint: 0xdff98a, rotation: p.facing * arcAngles[step], dur: 0.20
+        });
+        if (step === 2) {
+          spawnVfxSprite(game.fx, 'vfx_chanshiyu_echo', p.x + p.facing * 28, p.y - 18, {
+            facing: p.facing, scale: 0.82, tint: 0xfff5a8, dur: 0.22
+          });
+        }
       }
     } else if (p.bladeId === 'shanlan') {
-      spawnVfxSprite(game.fx, step === 3 ? 'vfx_shanlan_cleave' : 'vfx_shanlan_wave', p.x + p.facing * 28, p.y - 20, {
-        facing: p.facing, scale: step === 3 ? 1.18 : 0.86, rotation: p.facing * arcAngles[step] * 0.6, dur: 0.26
-      });
+      // 山岚野太刀：使用 pixelfx-godot 苍蓝云银多帧斩击/横扫/重劈特效（与蝉时雨彻底区隔！）
+      if (step === 3) {
+        spawnVfxSprite(game.fx, 'pfx_shanlan_cleave', p.x + p.facing * 10, p.y + 4, {
+          facing: p.facing, scale: 0.92, startFrame: 3, endFrame: 16, dur: 0.56
+        });
+      } else if (step === 1) {
+        spawnVfxSprite(game.fx, 'pfx_shanlan_sweep', p.x + p.facing * 6, p.y + 4, {
+          facing: p.facing, scale: 0.82, startFrame: 1, endFrame: 11, dur: 0.36
+        });
+      } else {
+        spawnVfxSprite(game.fx, 'pfx_shanlan_slash', p.x + p.facing * 8, p.y + 6, {
+          facing: p.facing, scale: 0.98, rotation: p.facing * arcAngles[step] * 0.45, startFrame: 1, endFrame: 11, dur: 0.34
+        });
+      }
     } else {
       spawnSlashArc(game.fx, {
         kind: 'arc',
@@ -686,14 +704,14 @@ export class CombatSystem {
       p.onGround = false;
       p.uppercutAvailable = true; // 灵动飞旋拔刀后保留空中上斩衔接！
     } else if (p.bladeId === 'chanshiyu') {
-      // 6. 蝉时雨：Nano Banana 低像素【雨针爆发 + 延时 3/5/7 像素音裂】+ 五声音阶蝉鸣雨响！
+      // 6. 蝉时雨：pixelfx-godot 多帧翠竹金露连斩 + 雨针爆发 + 延时 3/5/7 像素音裂！
       const d = p.facing;
       game.audio.playChanshiyuPulse();
-      spawnVfxSprite(game.fx, 'vfx_chanshiyu_rain', p.x + d * 42, p.y - 24, {
-        facing: d, scale: isIai ? 1.55 : 1.15, dur: 0.42
+      spawnVfxSprite(game.fx, 'pfx_chanshiyu_flurry', p.x + d * 12, p.y + 4, {
+        facing: d, scale: isIai ? 1.25 : 0.98, startFrame: 1, endFrame: 15, dur: 0.46
       });
-      spawnVfxSprite(game.fx, 'vfx_chanshiyu_slash', p.x + d * 28, p.y - 20, {
-        facing: d, scale: isIai ? 1.35 : 1.05, dur: 0.30
+      spawnVfxSprite(game.fx, 'vfx_chanshiyu_rain', p.x + d * 42, p.y - 26, {
+        facing: d, scale: isIai ? 1.50 : 1.12, tint: 0xeaff9c, dur: 0.44
       });
       this.hitEnemiesInFront(game, b.drawRange, 62, Math.round(dmg * 0.55), { kind: isIai ? 'iai' : 'light', guardBreak: isIai, knockback: 65 });
       const echoCnt = stacks >= 3 ? 7 : (stacks === 2 ? 5 : 3);
@@ -707,12 +725,12 @@ export class CombatSystem {
         });
       }
     } else if (p.bladeId === 'shanlan') {
-      // 9. 山岚野太刀【U 蓄风 + J】：裂风突斩 —— 发出 1 / 2 / 3 道穿透像素山岚月牙波！
+      // 9. 山岚野太刀【U 蓄风 + J】：裂风突斩 —— 多帧苍蓝横扫 + 1 / 2 / 3 道穿透苍岚月牙波！
       const d = p.facing;
-      p.vx = d * 195;
+      p.vx = d * 185;
       game.audio.playShanlanWave(0.6 + stacks * 0.14);
-      spawnVfxSprite(game.fx, 'vfx_shanlan_cleave', p.x + d * 32, p.y - 24, {
-        facing: d, scale: isIai ? 1.45 : 1.12, dur: 0.34
+      spawnVfxSprite(game.fx, 'pfx_shanlan_sweep', p.x + d * 10, p.y + 4, {
+        facing: d, scale: isIai ? 1.15 : 0.92, startFrame: 1, endFrame: 14, dur: 0.48
       });
       this.hitEnemiesInFront(game, b.drawRange * 0.78, 66, Math.round(dmg * 0.65), {
         kind: isIai ? 'iai' : 'heavy', guardBreak: true, knockback: 185
@@ -731,15 +749,16 @@ export class CombatSystem {
     }
   }
 
-  startHeavySlash(game) {
+  startHeavySlash(game, fromCancel = false) {
     const p = game.player;
     // 山岚野太刀专属机制：K 键支持【长按耗气蓄风】，且可直接承接【U 蓄风】打出崩岳风斩！
     if (p.bladeId === 'shanlan') {
-      if (!this.canAct(p)) return;
+      if (!this.canAct(p) && !fromCancel) return;
       const windStacks = p.sheathed ? p.fengyi : 0;
       p.sheathed = false;
       p.fengyi = 0;
       p.fengyiProg = 0;
+      p.attackCd = 0; // 重斩起手取消普攻间隔与后摇
       p.shanlanWindStacks = windStacks;
       p.shanlanCharge = 0;
       p.shanlanChargeTime = 0;
@@ -750,9 +769,9 @@ export class CombatSystem {
       p.vx *= 0.25;
       p.kiDelay = Math.max(p.kiDelay, 0.8);
       game.audio.playShanlanGather(1 + windStacks);
-      spawnVfxSprite(game.fx, 'vfx_shanlan_charge', p.x, p.y - 12, { scale: 1.0, growTo: 1.3, dur: 0.34 });
+      spawnRing(game.fx, p.x, p.y - 12, 42, 0x6cb8e6, 0.28);
       if (windStacks > 0) {
-        spawnCalligraphy(game.fx, `蓄岚×${windStacks}`, p.x, p.y - 52, '#8be0a4', 1.05, 0.55);
+        spawnCalligraphy(game.fx, `蓄岚×${windStacks}`, p.x, p.y - 52, '#7ec4eb', 1.05, 0.55);
       }
       return;
     }
@@ -761,7 +780,8 @@ export class CombatSystem {
       game.showToast('收刀态无法重斩：按 J 拔刀斩，或 U 拔刀。', 1.4);
       return;
     }
-    if (!this.canAct(p)) return;
+    if (!this.canAct(p) && !fromCancel) return;
+    p.attackCd = 0;
     p.state = 'heavyWindup';
     p.stateTimer = CONFIG.PLAYER.HEAVY_WINDUP;
     p.stateMaxTimer = CONFIG.PLAYER.HEAVY_WINDUP;
@@ -783,25 +803,26 @@ export class CombatSystem {
     p.shanlanChargeTier = 0;
     p.shanlanWindStacks = 0;
     p.state = 'heavy';
-    p.stateTimer = 0.32;
-    p.stateMaxTimer = 0.32;
-    p.vx = p.facing * (150 + power * 130);
+    p.stateTimer = 0.42;
+    p.stateMaxTimer = 0.42;
+    p.vx = p.facing * (140 + power * 125);
 
     const isStormSlam = windStacks >= 2 || power >= 0.78;
     const dmg = Math.round((26 + power * 52 + windStacks * 16) * mult);
-    const reach = Math.round(74 + power * 58 + windStacks * 14);
+    const reach = Math.round(76 + power * 60 + windStacks * 14);
 
     game.audio.playShanlanCleave(Math.min(1, power + windStacks * 0.25));
     this._attackShake(game, isStormSlam ? CONFIG.PLAYER.SHAKE_IAI : CONFIG.PLAYER.SHAKE_HEAVY);
 
-    const sc = 1.05 + power * 0.55 + windStacks * 0.14;
-    spawnVfxSprite(game.fx, 'vfx_shanlan_cleave', p.x + p.facing * (34 + power * 18), p.y - 26, {
-      facing: p.facing, scale: sc, dur: 0.38
+    // pixelfx-godot 多帧苍蓝云银【山岚重劈】特效！
+    const sc = 0.88 + power * 0.48 + windStacks * 0.14;
+    spawnVfxSprite(game.fx, 'pfx_shanlan_cleave', p.x + p.facing * (12 + power * 14), p.y + 4, {
+      facing: p.facing, scale: sc, startFrame: 3, endFrame: 21, dur: 0.76
     });
-    spawnRing(game.fx, p.x + p.facing * 26, p.y - 16, 48 + power * 42, 0x7fd99b, 0.30);
+    spawnRing(game.fx, p.x + p.facing * 26, p.y - 16, 48 + power * 42, 0x6cb8e6, 0.30);
 
     if (windStacks > 0) {
-      spawnCalligraphy(game.fx, isStormSlam ? '山岚崩岳' : '风坠斩', p.x, p.y - 60, '#e8ffec', isStormSlam ? 1.55 : 1.2, 0.76);
+      spawnCalligraphy(game.fx, isStormSlam ? '山岚崩岳' : '风坠斩', p.x, p.y - 60, '#edf9ff', isStormSlam ? 1.55 : 1.2, 0.76);
       const pillars = windStacks >= 3 ? 3 : (windStacks === 2 ? 2 : 1);
       for (let i = 0; i < pillars; i++) {
         const px = Math.max(32, Math.min(game.stage.width - 32, p.x + p.facing * (68 + i * 58)));
@@ -813,7 +834,7 @@ export class CombatSystem {
         });
       }
     } else if (power >= 0.45) {
-      spawnCalligraphy(game.fx, power >= 0.85 ? '满气裂岚' : '蓄风重斩', p.x, p.y - 54, '#8be0a4', power >= 0.85 ? 1.35 : 1.1, 0.65);
+      spawnCalligraphy(game.fx, power >= 0.85 ? '满气裂岚' : '蓄风重斩', p.x, p.y - 54, '#7ec4eb', power >= 0.85 ? 1.35 : 1.1, 0.65);
       game.projectiles.push({
         owner: 'player', kind: 'galeWave',
         x: p.x + p.facing * 32, y: p.y - 22,
@@ -860,31 +881,32 @@ export class CombatSystem {
     });
   }
 
-  performBladeArt(game) {
+  performBladeArt(game, fromCancel = false) {
     const p = game.player;
     const b = this.getBlade(p);
     // 山岚野太刀【U 蓄风态】可直接按 I 释放【旋风聚怪 · 岚涡】！其他刀收刀态不可放刀技
     if (p.sheathed && p.bladeId !== 'shanlan') {
       game.showToast('收刀态不可直接放刀技：请先按 U 拔刀或 J 拔刀斩。', 1.4);
-      return;
+      return false;
     }
 
-    const canCancelDraw = (p.bladeId === 'cangfeng' || p.bladeId === 'moran') && (p.drawCancelWindow > 0 || p.state === 'attack');
-    if (!this.canAct(p) && !canCancelDraw) return;
+    const canCancel = fromCancel || p.drawCancelWindow > 0 || p.state === 'attack';
+    if (!this.canAct(p) && !canCancel) return false;
 
     if (p.artCd[p.bladeId] > 0) {
       game.showToast(`${b.artName} 冷却中（${p.artCd[p.bladeId].toFixed(1)}s）`, 1.0);
-      return;
+      return false;
     }
     if (p.ki < b.artCost) {
       game.showToast(`气力不足（需 ${b.artCost} 气）`, 1.1);
-      return;
+      return false;
     }
 
     p.ki -= b.artCost;
     p.kiDelay = CONFIG.PLAYER.KI_REGEN_DELAY;
     p.artCd[p.bladeId] = b.artCd;
     p.drawCancelWindow = 0;
+    p.attackCd = 0; // 衔接刀技立即取消平 A 间隔与后摇！
 
     const lv = p.bladeLevels[p.bladeId] || 1;
     const mult = this.getLevelMult(p);
@@ -1044,17 +1066,17 @@ export class CombatSystem {
       }
       p.x = endX;
     } else if (p.bladeId === 'chanshiyu') {
-      // 6. 蝉时雨刀技【骤雨】：Nano Banana 低像素声波环扩散 + 蝉鸣钟铃音效 + 震碎弹道打断蓄力！
+      // 6. 蝉时雨刀技【骤雨】：pixelfx-godot 翠竹金露共鸣爆发 + 声波环扩散 + 震碎弹道打断蓄力！
       p.state = 'art';
       p.stateTimer = 0.24;
       p.stateMaxTimer = 0.24;
       game.audio.playChanshiyuPulse();
-      spawnCalligraphy(game.fx, '骤雨', p.x, p.y - 54, '#b8ebd0', 1.25, 0.62);
-      spawnVfxSprite(game.fx, 'vfx_chanshiyu_pulse', p.x, p.y - 20, {
-        scale: 0.85, growTo: 2.75, alpha: 0.98, dur: 0.56
+      spawnCalligraphy(game.fx, '骤雨', p.x, p.y - 54, '#fff5a8', 1.25, 0.62);
+      spawnVfxSprite(game.fx, 'pfx_chanshiyu_pulse', p.x, p.y + 4, {
+        scale: 1.05, startFrame: 0, endFrame: 14, dur: 0.62
       });
       spawnVfxSprite(game.fx, 'vfx_chanshiyu_rain', p.x + p.facing * 24, p.y - 44, {
-        facing: p.facing, scale: 1.15, growTo: 1.35, alpha: 0.94, dur: 0.62
+        facing: p.facing, scale: 1.15, growTo: 1.35, tint: 0xeaff9c, alpha: 0.94, dur: 0.58
       });
       game.projectiles.push({
         owner: 'player', kind: 'sonicPulse', x: p.x, y: p.y - 20,
@@ -1063,21 +1085,21 @@ export class CombatSystem {
       });
     } else if (p.bladeId === 'shanlan') {
       // 9. 山岚野太刀刀技：
-      //    - 若由【U 蓄风】转入（或拥有岚风层数）：消耗岚风召唤【岚涡 · 旋风聚怪】像素龙卷！
-      //    - 若常规释放：跃起旋身【断崖风】重劈掀飞！
+      //    - 若由【U 蓄风】转入（或拥有岚风层数）：消耗岚风召唤 pixelfx-godot 20 帧苍蓝云银【岚涡聚怪】龙卷！
+      //    - 若常规释放：跃起旋身【断崖风】苍蓝重劈掀飞！
       const windStacks = p.sheathed ? Math.max(1, p.fengyi) : p.fengyi;
       const fromWindStance = p.sheathed || windStacks > 0;
       p.sheathed = false;
       p.fengyi = 0;
       p.fengyiProg = 0;
       p.state = 'art';
-      p.stateTimer = 0.28;
-      p.stateMaxTimer = 0.28;
+      p.stateTimer = 0.30;
+      p.stateMaxTimer = 0.30;
 
       if (fromWindStance) {
         game.audio.playShanlanVortex();
-        spawnCalligraphy(game.fx, windStacks >= 3 ? '大岚聚众' : '岚涡聚怪', p.x, p.y - 56, '#e8ffec', 1.25, 0.68);
-        spawnVfxSprite(game.fx, 'vfx_shanlan_charge', p.x, p.y - 16, { scale: 1.2, growTo: 1.6, dur: 0.34 });
+        spawnCalligraphy(game.fx, windStacks >= 3 ? '大岚聚众' : '岚涡聚怪', p.x, p.y - 56, '#edf9ff', 1.25, 0.68);
+        spawnRing(game.fx, p.x, p.y - 16, 48, 0x6cb8e6, 0.30);
         const dur = 2.0 + windStacks * 0.55;
         game.projectiles.push({
           owner: 'player', kind: 'windVortex',
@@ -1093,13 +1115,14 @@ export class CombatSystem {
         p.vx = p.facing * 150;
         p.onGround = false;
         game.audio.playShanlanCleave(0.65);
-        spawnCalligraphy(game.fx, '断崖风', p.x, p.y - 56, '#8be0a4', 1.2, 0.62);
-        spawnVfxSprite(game.fx, 'vfx_shanlan_cleave', p.x + p.facing * 32, p.y - 24, {
-          facing: p.facing, scale: 1.28, dur: 0.34
+        spawnCalligraphy(game.fx, '断崖风', p.x, p.y - 56, '#7ec4eb', 1.2, 0.62);
+        spawnVfxSprite(game.fx, 'pfx_shanlan_cleave', p.x + p.facing * 14, p.y + 4, {
+          facing: p.facing, scale: 1.02, startFrame: 3, endFrame: 18, dur: 0.60
         });
         this.hitEnemiesInFront(game, 92, 64, Math.round(30 * mult), { kind: 'heavy', guardBreak: true, knockback: 220 });
       }
     }
+    return true;
   }
 
   // 樱花斩被动【双樱铭】盛放追击

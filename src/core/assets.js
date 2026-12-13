@@ -28,6 +28,8 @@ export class AssetStore {
     this.sheets = {};
     // Nano Banana 统一低像素简约特效贴图（全部 nearest 1:1 采样，零绿/蓝边）
     this.vfxTex = {};
+    // pixelfx-godot 多帧序列帧像素特效表（山岚苍蓝蓄风/龙卷/重劈/横扫 & 蝉时雨翠竹金露连斩/共鸣环）
+    this.vfxSheets = {};
     this.sprites = { props: {} };
     this.softGlowTex = null;
     this.horizonMistTex = null;
@@ -171,6 +173,44 @@ export class AssetStore {
           this.vfxTex[vk] = tex;
         } catch {
           this.vfxTex[vk] = null;
+        }
+      })
+    );
+
+    // 3c. 加载并切片 pixelfx-godot 多帧像素特效精灵表（真逐帧动画，丝滑循环！）
+    const pfxSpecs = {
+      pfx_shanlan_wind_aura: { file: './assets/vfx/pfx_shanlan_wind_aura.png', fw: 112, fh: 104, ox: 56, oy: 92, frames: 24, cols: 5, fps: 14, loop: true },
+      pfx_shanlan_tornado:   { file: './assets/vfx/pfx_shanlan_tornado.png',   fw: 196, fh: 168, ox: 98, oy: 152, frames: 20, cols: 5, fps: 14, loop: true },
+      pfx_shanlan_cleave:    { file: './assets/vfx/pfx_shanlan_cleave.png',    fw: 208, fh: 116, ox: 68, oy: 96, frames: 24, cols: 4, fps: 18, loop: false },
+      pfx_shanlan_sweep:     { file: './assets/vfx/pfx_shanlan_sweep.png',     fw: 216, fh: 84,  ox: 104, oy: 70, frames: 19, cols: 3, fps: 18, loop: false },
+      pfx_shanlan_slash:     { file: './assets/vfx/pfx_shanlan_slash.png',     fw: 136, fh: 104, ox: 44, oy: 92, frames: 13, cols: 4, fps: 20, loop: false },
+      pfx_chanshiyu_flurry:  { file: './assets/vfx/pfx_chanshiyu_flurry.png',  fw: 148, fh: 104, ox: 36, oy: 86, frames: 16, cols: 4, fps: 22, loop: false },
+      pfx_chanshiyu_pulse:   { file: './assets/vfx/pfx_chanshiyu_pulse.png',   fw: 200, fh: 112, ox: 100, oy: 96, frames: 15, cols: 3, fps: 18, loop: false }
+    };
+    await Promise.all(
+      Object.entries(pfxSpecs).map(async ([key, sp]) => {
+        try {
+          const baseTex = await PIXI.Assets.load(sp.file);
+          if (!baseTex || !baseTex.source) return;
+          baseTex.source.scaleMode = 'nearest';
+          const frames = [];
+          for (let i = 0; i < sp.frames; i++) {
+            const c = i % sp.cols;
+            const r = Math.floor(i / sp.cols);
+            frames.push(new PIXI.Texture({
+              source: baseTex.source,
+              frame: new PIXI.Rectangle(c * sp.fw, r * sp.fh, sp.fw, sp.fh)
+            }));
+          }
+          this.vfxSheets[key] = {
+            frames,
+            anchorX: sp.ox / sp.fw,
+            anchorY: sp.oy / sp.fh,
+            fps: sp.fps,
+            loop: sp.loop
+          };
+        } catch {
+          this.vfxSheets[key] = null;
         }
       })
     );

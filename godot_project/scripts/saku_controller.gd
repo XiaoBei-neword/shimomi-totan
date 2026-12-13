@@ -95,7 +95,10 @@ func _ready() -> void:
 	add_child(glint_sprite)
 
 	wind_aura_sprite = Sprite2D.new()
-	wind_aura_sprite.texture = BladeData.load_tex("res://assets/vfx/vfx_shanlan_charge.png")
+	wind_aura_sprite.texture = BladeData.load_tex("res://assets/vfx/pfx_shanlan_wind_aura.png")
+	wind_aura_sprite.hframes = 5
+	wind_aura_sprite.vframes = 5
+	wind_aura_sprite.offset = Vector2(0, -40)
 	wind_aura_sprite.visible = false
 	add_child(wind_aura_sprite)
 
@@ -116,6 +119,7 @@ func _physics_process(delta: float) -> void:
 		_step_sakura_dash(delta)
 	elif state in ["attack", "uppercut", "draw", "heavy", "dodge"]:
 		state_timer -= delta
+		var prog := clampf(1.0 - state_timer / maxf(0.01, state_max), 0.0, 1.0)
 		if state == "uppercut":
 			velocity.y += GRAVITY * delta
 		elif state != "dodge":
@@ -124,9 +128,37 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		if is_on_floor():
 			uppercut_ready = true
+		# 后摇取消：连按 J 绝不打断攻击，但起跳/刀技/闪避/收刀/重斩可取消后摇并清空强制攻击间隔！
+		if state != "dodge" and prog >= 0.44:
+			if Input.is_action_just_pressed("dodge"):
+				attack_cd = 0.0
+				state = "dodge"
+				state_timer = 0.22
+				state_max = 0.22
+				velocity = Vector2(facing * 320.0, 0.0)
+				_sync_sprite_frame()
+				_sync_sheathe_glint()
+				_emit_hud()
+				return
+			if is_on_floor() and Input.is_action_just_pressed("jump"):
+				attack_cd = 0.0
+				state = "idle"
+				velocity.y = JUMP_VEL
+				_sync_sprite_frame()
+				_sync_sheathe_glint()
+				_emit_hud()
+				return
+			var i_now := Input.is_physical_key_pressed(KEY_I)
+			if i_now and not _i_was_down:
+				_i_was_down = i_now
+				attack_cd = 0.0
+				_perform_skill()
+				_sync_sprite_frame()
+				_sync_sheathe_glint()
+				_emit_hud()
+				return
+			_i_was_down = i_now
 		if state_timer <= 0.0:
-			if state == "attack" and attack_stage < 4:
-				attack_cd = maxf(attack_cd, 0.14)
 			state = "idle"
 	else:
 		_step_free_motion(delta)
@@ -272,6 +304,7 @@ func _step_free_motion(delta: float) -> void:
 			velocity.x = move_toward(velocity.x, 0.0, 1380.0 * delta)
 			state = "idle"
 		if Input.is_action_just_pressed("jump"):
+			attack_cd = 0.0
 			velocity.y = JUMP_VEL
 	else:
 		var apex_mult := 0.68 if absf(velocity.y) < 58.0 else 1.0
@@ -295,18 +328,18 @@ func _perform_skill() -> void:
 		state = "draw"
 		state_timer = 0.32
 		state_max = 0.32
-		var sc := 1.0 + wind_stacks * 0.22
-		_spawn_pixel_vfx("res://assets/vfx/vfx_shanlan_vortex.png", global_position + Vector2(68 * facing, -24), 1.05, sc, 10.5 * facing)
+		var sc := 0.72 + wind_stacks * 0.12
+		_spawn_sheet_vfx("res://assets/vfx/pfx_shanlan_tornado.png", 5, 4, 0, 19, global_position + Vector2(68 * facing, -62), 1.35, sc)
 		if wind_stacks > 0:
 			emit_signal("blade_voice_requested", "shanlan", "岚涡聚怪！风卷八方（消耗 %d 层岚风）" % wind_stacks)
 		else:
 			emit_signal("blade_voice_requested", "shanlan", "风卷岚涡！U 键蓄风后施展可强力聚怪。")
 	elif blade_id == "chanshiyu":
 		state = "attack"
-		state_timer = 0.28
-		state_max = 0.28
-		_spawn_pixel_vfx("res://assets/vfx/vfx_chanshiyu_pulse.png", global_position + Vector2(18 * facing, -22), 0.45, 1.15)
-		_spawn_pixel_vfx("res://assets/vfx/vfx_chanshiyu_rain.png", global_position + Vector2(36 * facing, -36), 0.55, 1.05)
+		state_timer = 0.24
+		state_max = 0.24
+		_spawn_sheet_vfx("res://assets/vfx/pfx_chanshiyu_pulse.png", 3, 5, 0, 14, global_position + Vector2(10 * facing, -24), 0.60, 1.0)
+		_spawn_pixel_vfx("res://assets/vfx/vfx_chanshiyu_rain.png", global_position + Vector2(36 * facing, -36), 0.55, 1.05, 0.0, Color("#eaff9c"))
 	else:
 		state = "attack"
 		state_timer = 0.28
@@ -320,12 +353,14 @@ func _perform_light_attack() -> void:
 	attack_stage = step + 1
 	combo_step = (combo_step + 1) % 4
 	var durs := [0.20, 0.15, 0.17, 0.40]
-	var dur: float = durs[step]
+	var spd := float(b.get("light_speed", 1.0))
+	var dur: float = durs[step] / maxf(0.4, spd)
+	var step_cd := float(b.get("combo_end_cd", 0.42)) if step == 3 else float(b.get("light_step_cd", 0.08))
 	state = "attack"
 	state_timer = dur
 	state_max = dur
-	attack_cd = (dur + float(b.get("combo_end_cd", 0.42))) if step == 3 else maxf(0.08, dur * 0.52)
-	velocity.x = facing * [92.0, 108.0, 134.0, 210.0][step]
+	attack_cd = dur + step_cd
+	velocity.x = facing * [92.0, 108.0, 134.0, 210.0][step] * (0.75 if blade_id == "shanlan" else 1.0)
 
 	if blade_id == "moran":
 		_add_ink_cut(global_position + Vector2(-12 * facing, -20), global_position + Vector2(44 * facing, -12), 0.0, 0.85)
@@ -335,11 +370,17 @@ func _perform_light_attack() -> void:
 		if step >= 2:
 			_spawn_pixel_vfx("res://assets/vfx/vfx_sakura_vortex.png", global_position + Vector2(24 * facing, -18), 0.30, 0.85, 11.0 * facing)
 	elif blade_id == "chanshiyu":
-		_spawn_pixel_vfx("res://assets/vfx/vfx_chanshiyu_slash.png", global_position + Vector2(24 * facing, -18), 0.24, 0.95)
-		if step >= 2:
-			_spawn_pixel_vfx("res://assets/vfx/vfx_chanshiyu_echo.png", global_position + Vector2(42 * facing, -20), 0.36, 0.85)
+		if step == 3:
+			_spawn_sheet_vfx("res://assets/vfx/pfx_chanshiyu_flurry.png", 4, 4, 1, 14, global_position + Vector2(8 * facing, -20), 0.38, 0.92)
+		else:
+			_spawn_pixel_vfx("res://assets/vfx/vfx_chanshiyu_slash.png", global_position + Vector2(24 * facing, -18), 0.20, 0.90, 0.0, Color("#dff98a"))
 	elif blade_id == "shanlan":
-		_spawn_pixel_vfx("res://assets/vfx/vfx_shanlan_wave.png", global_position + Vector2(30 * facing, -20), 0.28, 0.95)
+		if step == 3:
+			_spawn_sheet_vfx("res://assets/vfx/pfx_shanlan_cleave.png", 4, 6, 3, 16, global_position + Vector2(16 * facing, -26), 0.56, 0.88)
+		elif step == 1:
+			_spawn_sheet_vfx("res://assets/vfx/pfx_shanlan_sweep.png", 3, 7, 1, 11, global_position + Vector2(10 * facing, -18), 0.36, 0.82)
+		else:
+			_spawn_sheet_vfx("res://assets/vfx/pfx_shanlan_slash.png", 4, 4, 1, 11, global_position + Vector2(14 * facing, -22), 0.34, 0.95)
 	else:
 		_spawn_pixel_vfx(b.get("vfx", "res://assets/vfx/vfx_cangfeng_slash.png"), global_position + Vector2(22 * facing, -18), 0.22, 0.85)
 
@@ -466,6 +507,21 @@ func _update_ink_cuts(delta: float) -> void:
 	if fx_layer:
 		fx_layer.queue_redraw()
 
+func _spawn_sheet_vfx(tex_path: String, cols: int, rows: int, sf: int, ef: int, pos: Vector2, dur: float, sc: float = 1.0) -> void:
+	if not fx_layer:
+		return
+	var sp := Sprite2D.new()
+	sp.texture = BladeData.load_tex(tex_path)
+	sp.hframes = cols
+	sp.vframes = rows
+	sp.frame = sf
+	sp.global_position = pos
+	sp.scale = Vector2(facing * sc, sc)
+	fx_layer.add_child(sp)
+	var tw := create_tween()
+	tw.tween_method(func(v: float): sp.frame = clampi(int(round(v)), sf, ef), float(sf), float(ef), dur)
+	tw.tween_callback(sp.queue_free)
+
 func _spawn_pixel_vfx(tex_path: String, pos: Vector2, dur: float, sc: float = 1.0, spin: float = 0.0, tint: Color = Color.WHITE) -> void:
 	if not fx_layer:
 		return
@@ -527,11 +583,12 @@ func _sync_sheathe_glint() -> void:
 	var is_shanlan_wind := (blade_id == "shanlan") and (sheathed or shanlan_charging)
 	wind_aura_sprite.visible = is_shanlan_wind
 	if is_shanlan_wind:
-		wind_aura_sprite.position = Vector2(0, -14)
-		var pulse := 0.8 + 0.2 * sin(anim_time * 12.0)
-		var sc := (0.75 + fengyi * 0.15 + shanlan_charge_ratio * 0.35) * pulse
+		var tier := (0.5 + shanlan_charge_ratio * 2.5) if shanlan_charging else float(fengyi)
+		wind_aura_sprite.frame = int(anim_time * (12.0 + tier * 3.5)) % 24
+		wind_aura_sprite.position = Vector2(0, 2)
+		var sc := (0.80 + shanlan_charge_ratio * 0.42) if shanlan_charging else (0.76 + fengyi * 0.12)
 		wind_aura_sprite.scale = Vector2(facing * sc, sc)
-		wind_aura_sprite.modulate = Color(1, 1, 1, 0.92 if (fengyi >= 3 or shanlan_charging) else 0.72)
+		wind_aura_sprite.modulate = Color(1, 1, 1, 0.95 if (fengyi >= 3 or shanlan_charging) else 0.88)
 
 	glint_sprite.visible = sheathed and not is_shanlan_wind
 	if glint_sprite.visible:

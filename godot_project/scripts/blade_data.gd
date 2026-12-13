@@ -53,7 +53,7 @@ const BLADES := {
 	},
 	"chanshiyu": {
 		"num": 6, "name": "蝉时雨", "seal": "蝉", "role": "音律 / 竹雨残响", "resource": "清响",
-		"smear_color": Color("#9ce88f"), "no_shake": false, "speed_mult": 1.09, "fengyi_mult": 1.18, "combo_end_cd": 0.23,
+		"smear_color": Color("#b6f25c"), "no_shake": false, "speed_mult": 1.09, "light_speed": 1.50, "light_step_cd": 0.025, "fengyi_mult": 1.18, "combo_end_cd": 0.13,
 		"icon": "res://assets/blades/blade_chanshiyu.png", "vfx": "res://assets/vfx/vfx_chanshiyu_slash.png",
 		"voice_sheathe": "晴日竹梢蝉鸣止，清响落作骤雨声。", "unlocked_default": true, "chapter": "第二章 · 风岚竹岗"
 	},
@@ -67,7 +67,7 @@ const BLADES := {
 	},
 	"shanlan": {
 		"num": 9, "name": "山岚", "seal": "岚", "role": "野太刀 / 蓄风聚怪 & 耗气重斩", "resource": "岚风",
-		"smear_color": Color("#7be0b4"), "no_shake": false, "speed_mult": 0.94, "fengyi_mult": 1.15, "combo_end_cd": 0.44,
+		"smear_color": Color("#6cb8e6"), "no_shake": false, "speed_mult": 0.92, "light_speed": 0.62, "light_step_cd": 0.18, "fengyi_mult": 1.15, "combo_end_cd": 0.56,
 		"cannot_sheathe": true,
 		"icon": "res://assets/blades/blade_shanlan.png", "vfx": "res://assets/vfx/vfx_shanlan_wave.png",
 		"voice_sheathe": "无鞘之刃，以岚为鞘！[U蓄风→J/I/K | 长按K耗气蓄力]", "unlocked_default": true, "chapter": "第二章 · 风岚竹岗"

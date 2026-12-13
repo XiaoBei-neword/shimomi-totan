@@ -607,9 +607,8 @@ export class SideScrollGame {
         p.fengyi++;
         if (p.bladeId === 'shanlan') {
           this.audio.playShanlanGather(p.fengyi);
-          spawnVfxSprite(this.fx, 'vfx_shanlan_charge', p.x, p.y - 12, {
-            scale: 0.9 + p.fengyi * 0.2, growTo: 1.25 + p.fengyi * 0.22, dur: 0.34
-          });
+          spawnRing(this.fx, p.x, p.y - 12, 34 + p.fengyi * 10, 0x6cb8e6, 0.28);
+          spawnSparks(this.fx, p.x, p.y - 16, 4 + p.fengyi * 2, 0xedf9ff, 'dot');
         } else {
           this.audio.playFengyiTick(p.fengyi);
           if (p.bladeId === 'sakura') {
@@ -802,14 +801,12 @@ export class SideScrollGame {
         if (newTier > p.shanlanChargeTier) {
           p.shanlanChargeTier = newTier;
           this.audio.playShanlanGather(newTier);
-          spawnVfxSprite(this.fx, 'vfx_shanlan_charge', p.x, p.y - 12, {
-            scale: 0.95 + newTier * 0.22, growTo: 1.3 + newTier * 0.26, dur: 0.32
-          });
+          spawnRing(this.fx, p.x, p.y - 12, 38 + newTier * 12, 0x6cb8e6, 0.28);
         }
         p.shanlanAuraTick -= dt;
         if (p.shanlanAuraTick <= 0) {
-          p.shanlanAuraTick = 0.24;
-          spawnSparks(this.fx, p.x, p.y - 16, 4, 0x9ce8b2, 'dot');
+          p.shanlanAuraTick = 0.22;
+          spawnSparks(this.fx, p.x, p.y - 16, 4, 0x8ccdf2, 'dot');
         }
       } else if (p.shanlanChargeTime >= 0.16) {
         this.combat.releaseShanlanHeavy(this);
@@ -847,40 +844,60 @@ export class SideScrollGame {
       p.vx *= Math.pow(0.06, dt);
       const landedAtk = applySidePhysics(p, dt, this.stage, this, false);
       if (landedAtk) p.uppercutAvailable = true;
+      const prog = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer || 0.2));
 
       // 4 段 8 帧终结连斩：在第 2~3 帧进度处触发二段十字返斩！
-      if (p.state === 'attack' && p.attackStage === 4 && !p.atk4SecondHitDone) {
-        const prog = 1 - Math.max(0, p.stateTimer / Math.max(0.01, p.stateMaxTimer));
-        if (prog >= 0.28) {
-          this.combat.performAtk4SecondHit(this);
+      if (p.state === 'attack' && p.attackStage === 4 && !p.atk4SecondHitDone && prog >= 0.28) {
+        this.combat.performAtk4SecondHit(this);
+      }
+
+      // 取消系统：连按 J 绝不打断正在挥出的攻击；但可通过【起跳 / 刀技 / 闪避 / 上斩 / 收刀蓄风 / 重斩】取消后摇与强制间隔！
+      if (p.state !== 'hurt' && p.state !== 'med') {
+        if (In.consumeBuffered('dodge')) {
+          this.combat.startDodge(this, moveX);
+          return;
+        }
+        // 衔接刀技（I）取消平 A / 拔刀 / 重斩后摇与攻击间隔
+        if ((p.state === 'draw' && p.bladeId === 'cangfeng') || (p.state !== 'art' && prog >= 0.36)) {
+          if (In.isHeld('art') || In.buffer.art > 0) {
+            if (In.consumeBuffered('art') && this.combat.performBladeArt(this, true)) {
+              return;
+            }
+          }
+        }
+        // 后摇阶段（prog >= 0.44）：允许【起跳】、【W+J 上斩】、【U 收刀/蓄风】、【K 重斩】取消后摇并清空强制间隔！
+        if (prog >= 0.44 && p.state !== 'art') {
+          if (In.isUpHeld() && !p.sheathed && p.uppercutAvailable && In.consumeBuffered('attack')) {
+            In.clearJumpBuffer();
+            if (moveX !== 0) p.facing = moveX > 0 ? 1 : -1;
+            if (this.combat.performUppercut(this)) return;
+          }
+          if ((p.onGround || p.coyoteTimer > 0) && In.consumeBuffered('jump')) {
+            p.state = 'move';
+            p.stateTimer = 0;
+            p.attackCd = 0; // 起跳取消攻击后摇与强制间隔！
+            p.vy = CONFIG.PHYSICS.JUMP_VEL;
+            p.onGround = false;
+            p.coyoteTimer = 0;
+            p.locoPhase = 'jump';
+            p.locoTimer = 0.14;
+            if (moveX !== 0) p.facing = moveX > 0 ? 1 : -1;
+            this.audio.playJump();
+            spawnSparks(this.fx, p.x, p.y - 2, 5, 0xa3a8b0);
+            return;
+          }
+          if (In.consumeBuffered('sheathe')) {
+            this.combat.toggleSheathe(this, true);
+            return;
+          }
+          if (prog >= 0.48 && In.consumeBuffered('heavy')) {
+            this.combat.startHeavySlash(this, true);
+            return;
+          }
         }
       }
 
-      if (p.state === 'draw' && p.bladeId === 'cangfeng' && In.consumeBuffered('art')) {
-        this.combat.performBladeArt(this);
-        return;
-      }
-      if (p.state !== 'hurt' && p.state !== 'med' && In.consumeBuffered('dodge')) {
-        this.combat.startDodge(this, moveX);
-        return;
-      }
-      // 连斩取消窗口支持无缝续接下一段 4 段连斩或 W+J 上斩突进！
-      if (p.state === 'attack' && p.stateTimer <= (p.attackStage === 4 ? 0.14 : 0.08)) {
-        if (In.isUpHeld() && !p.sheathed && p.uppercutAvailable && In.consumeBuffered('attack')) {
-          In.clearJumpBuffer();
-          this.combat.performUppercut(this);
-          return;
-        }
-        if (In.consumeBuffered('attack')) {
-          this.combat.performAttack(this);
-          return;
-        }
-      }
       if (p.stateTimer <= 0) {
-        // 普攻结束后若未打完 4 段则补一段轻微中性平 A 冷却，杜绝无脑狂按 J
-        if (p.state === 'attack' && p.attackStage < 4) {
-          p.attackCd = Math.max(p.attackCd, 0.14);
-        }
         p.state = 'idle';
         p.locoPhase = 'idle';
       }
@@ -894,16 +911,17 @@ export class SideScrollGame {
     }
     if (In.consumeBuffered('dodge')) { this.combat.startDodge(this, moveX); return; }
     if (In.consumeBuffered('sheathe')) { this.combat.toggleSheathe(this); return; }
-    if (In.consumeBuffered('art')) { this.combat.performBladeArt(this); return; }
+    if (In.buffer.art > 0 && this.combat.performBladeArt(this)) { In.consumeBuffered('art'); return; }
 
-    // 优先检测 W + J 组合键：上斩突进（伪二段跳）
+    // 优先检测 W + J 组合键：上斩突进（伪二段跳，同时可取消强制平 A 间隔）
     if (In.isUpHeld() && !p.sheathed && p.uppercutAvailable && (In.justPressed('attack') || In.buffer.attack > 0)) {
       In.consumeBuffered('attack');
       In.clearJumpBuffer();
       if (moveX !== 0) p.facing = moveX > 0 ? 1 : -1;
       if (this.combat.performUppercut(this)) return;
     }
-    if (In.consumeBuffered('attack')) {
+    // 强制攻击间隔期间不吞掉输入也不跳过移动/起跳，待冷却结束或起跳/技能取消后立刻出刀
+    if ((p.sheathed || p.attackCd <= 0) && In.consumeBuffered('attack')) {
       if (moveX !== 0) p.facing = moveX > 0 ? 1 : -1;
       this.combat.performAttack(this);
       return;
@@ -1001,6 +1019,7 @@ export class SideScrollGame {
         p.vy = CONFIG.PHYSICS.JUMP_VEL;
         p.onGround = false;
         p.coyoteTimer = 0;
+        p.attackCd = 0; // 起跳立即取消强制平 A 间隔，支持空中派生！
         p.locoPhase = 'jump';
         p.locoTimer = 0.14;
         this.audio.playJump();
