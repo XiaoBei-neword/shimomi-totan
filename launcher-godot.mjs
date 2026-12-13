@@ -153,7 +153,7 @@ if (!isSelfTest) {
   setTimeout(() => {
     if (!settled) {
       console.log('Godot 4 游戏窗口已成功拉起！');
-      console.log('提示：按 F1~F4 可切换 柊町 / 墨染旧庵 / 赤炭炉城 / 白鹭渡，按 1-0/Q 换刀，按 M 打开舆图。');
+      console.log('提示：支持完整标题页、序章、第一章 & 第二章《风岚听蝉》主支线交互、锻刀铺、全境舆图 [M] 与两场三阶段 Boss 战！');
     }
   }, 2800);
 }
